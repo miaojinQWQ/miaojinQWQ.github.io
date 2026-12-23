@@ -1,0 +1,854 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *, [data-mode="aether"], [data-mode="aether"] *));
+
+@theme {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "JetBrains Mono", "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+/* Registered custom properties for scroll-driven filmstrip edge fades (Modern Web Guidance) */
+@property --fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* Color-scheme root mapping (Modern Web Guidance) */
+:root {
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  /* ORDER Light — Gallery Ivory / Pure White */
+  --bg-canvas: #FAF9F5;
+  --text-primary: #111111;
+  --text-secondary: #5C5C60;
+  --text-tertiary: #86868B;
+  --accent: #0284C7;
+  --hairline: rgba(0, 0, 0, 0.09);
+  --guide-line: rgba(0, 0, 0, 0.09);
+  --guide-line-strong: rgba(17, 17, 17, 0.34);
+  --guide-line-faint: rgba(0, 0, 0, 0.045);
+  --anchor-dot: rgba(17, 17, 17, 0.48);
+  --cold-glow: rgba(2, 132, 199, 0.06);
+  --nav-veil: rgba(250, 249, 245, 0.8);
+  --dialog-veil: rgba(250, 249, 245, 0.9);
+  --orb-core: linear-gradient(135deg, #f472b6, #fb923c);
+  --orb-glow: rgba(244, 114, 182, 0.48);
+  --scrollbar-thumb: rgba(17, 17, 17, 0.2);
+  --scrollbar-track: transparent;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg-canvas: #000000;
+    --text-primary: #F5F5F7;
+    --text-secondary: #8E8E93;
+    --text-tertiary: #636366;
+    --accent: #38BDF8;
+    --hairline: rgba(255, 255, 255, 0.09);
+    --guide-line: rgba(255, 255, 255, 0.09);
+    --guide-line-strong: rgba(255, 255, 255, 0.28);
+    --guide-line-faint: rgba(255, 255, 255, 0.045);
+    --anchor-dot: rgba(255, 255, 255, 0.48);
+    --cold-glow: rgba(56, 189, 248, 0.075);
+    --nav-veil: rgba(0, 0, 0, 0.72);
+    --dialog-veil: rgba(10, 10, 12, 0.9);
+    --orb-core: linear-gradient(135deg, #f9a8d4, #fdba74);
+    --orb-glow: rgba(249, 168, 212, 0.52);
+    --scrollbar-thumb: rgba(255, 255, 255, 0.2);
+  }
+}
+
+html[data-mode="order"][data-theme="light"] {
+  --bg-canvas: #FAF9F5;
+  --text-primary: #111111;
+  --text-secondary: #5C5C60;
+  --text-tertiary: #86868B;
+  --accent: #0284C7;
+  --hairline: rgba(0, 0, 0, 0.09);
+  --guide-line: rgba(0, 0, 0, 0.09);
+  --guide-line-strong: rgba(17, 17, 17, 0.34);
+  --guide-line-faint: rgba(0, 0, 0, 0.045);
+  --anchor-dot: rgba(17, 17, 17, 0.48);
+  --cold-glow: rgba(2, 132, 199, 0.06);
+  --nav-veil: rgba(250, 249, 245, 0.8);
+  --dialog-veil: rgba(250, 249, 245, 0.9);
+  --orb-core: linear-gradient(135deg, #f472b6, #fb923c);
+  --orb-glow: rgba(244, 114, 182, 0.48);
+  --scrollbar-thumb: rgba(17, 17, 17, 0.2);
+}
+
+html[data-mode="order"][data-theme="dark"] {
+  --bg-canvas: #000000;
+  --text-primary: #F5F5F7;
+  --text-secondary: #8E8E93;
+  --text-tertiary: #636366;
+  --accent: #38BDF8;
+  --hairline: rgba(255, 255, 255, 0.09);
+  --guide-line: rgba(255, 255, 255, 0.09);
+  --guide-line-strong: rgba(255, 255, 255, 0.28);
+  --guide-line-faint: rgba(255, 255, 255, 0.045);
+  --anchor-dot: rgba(255, 255, 255, 0.48);
+  --cold-glow: rgba(56, 189, 248, 0.075);
+  --nav-veil: rgba(0, 0, 0, 0.72);
+  --dialog-veil: rgba(10, 10, 12, 0.9);
+  --orb-core: linear-gradient(135deg, #f9a8d4, #fdba74);
+  --orb-glow: rgba(249, 168, 212, 0.52);
+  --scrollbar-thumb: rgba(255, 255, 255, 0.2);
+}
+
+html[data-mode="aether"] {
+  --bg-canvas: #060919;
+  --text-primary: #fafcff;
+  --text-secondary: rgba(241, 245, 249, 0.82);
+  --text-tertiary: rgba(203, 213, 225, 0.65);
+  --accent: #f9a8d4;
+  --accent-warm: #fdba74;
+  --hairline: rgba(255, 255, 255, 0.16);
+  --nav-veil: rgba(6, 9, 25, 0.52);
+  --dialog-veil: rgba(8, 11, 28, 0.82);
+  --orb-core: linear-gradient(135deg, #e0f2fe, #38bdf8);
+  --orb-glow: rgba(125, 211, 252, 0.55);
+  --scrollbar-thumb: rgba(249, 168, 212, 0.3);
+}
+
+@layer base {
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    scroll-behavior: auto;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    overflow-x: clip;
+  }
+
+  ::selection {
+    background: rgba(56, 189, 248, 0.22);
+    color: var(--text-primary);
+  }
+}
+
+/* Zero-FOUC Dual-Mode Panel Switching */
+html[data-mode="order"] [data-mode-view="aether"],
+html:not([data-mode]) [data-mode-view="aether"] {
+  display: none;
+}
+
+html[data-mode="aether"] [data-mode-view="order"] {
+  display: none;
+}
+
+/* View Transitions API — Radial Portal Reveal */
+html[data-vt="radial"]::view-transition-old(root),
+html[data-vt="radial"]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html[data-vt="radial"]::view-transition-old(root) {
+  z-index: 1;
+}
+
+html[data-vt="radial"]::view-transition-new(root) {
+  z-index: 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* Ultra-thin Apple-style Borderless Frosted Top Nav */
+.minimal-topnav {
+  background: linear-gradient(to bottom, var(--nav-veil) 0%, color-mix(in srgb, var(--nav-veil) 72%, transparent) 68%, transparent 100%);
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+}
+
+/* Whisper Animated Link Underline */
+.editorial-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding-bottom: 2px;
+}
+
+.editorial-link::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.42;
+  transform-origin: left;
+  transition: opacity 220ms ease, transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.editorial-link:hover::after,
+.editorial-link:focus-visible::after {
+  opacity: 0.95;
+  transform: scaleX(1.03);
+}
+
+/* Ceremonial Breathing Phase Orb */
+@keyframes orb-breathe {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+.phase-orb {
+  position: relative;
+  display: inline-flex;
+  height: 10px;
+  width: 10px;
+  align-items: center;
+  justify-content: center;
+}
+
+.phase-orb-core {
+  position: relative;
+  z-index: 1;
+  height: 8px;
+  width: 8px;
+  border-radius: 9999px;
+  background: var(--orb-core);
+  box-shadow: 0 0 12px var(--orb-glow);
+}
+
+.phase-orb-halo {
+  position: absolute;
+  inset: -1px;
+  border-radius: 9999px;
+  background: var(--orb-glow);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .phase-orb-halo {
+    animation: orb-breathe 2.8s ease-in-out infinite;
+  }
+}
+
+/* Edge Feathering Utilities (Strict Anti-Box Mandate) */
+.feather-y {
+  mask-image: linear-gradient(to bottom, transparent 0%, black 14%, black 86%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 14%, black 86%, transparent 100%);
+}
+
+.poster-feather {
+  mask-image:
+    linear-gradient(to right, transparent 0%, black 7%, black 93%, transparent 100%),
+    linear-gradient(to bottom, transparent 0%, black 8%, black 92%, transparent 100%);
+  mask-composite: intersect;
+  -webkit-mask-image:
+    linear-gradient(to right, transparent 0%, black 7%, black 93%, transparent 100%),
+    linear-gradient(to bottom, transparent 0%, black 8%, black 92%, transparent 100%);
+  -webkit-mask-composite: source-in;
+}
+
+html[data-mode="order"][data-theme="light"] body {
+  background-image: linear-gradient(180deg, #FAF9F5 0%, #FFFFFF 100%);
+  background-attachment: fixed;
+}
+
+html[data-mode="order"][data-theme="dark"] body {
+  background-image: none;
+}
+
+/* Precision Blueprint Keyframes (ORDER Mode Only) */
+@keyframes bp-pulse-ring {
+  0% {
+    transform: scale(0.45);
+    opacity: 0.72;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+@keyframes bp-cursor-blink {
+  0%, 48% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0.15;
+  }
+}
+
+@keyframes bp-flow-dash {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bp-pulse-ring {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: bp-pulse-ring 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+  .bp-cursor {
+    animation: bp-cursor-blink 1.05s steps(1, end) infinite;
+  }
+  .bp-flow-dash {
+    animation: bp-flow-dash 1.2s linear infinite;
+  }
+}
+
+/* Subtle single-edge top hairline shimmer for ORDER dark nav */
+html[data-mode="order"][data-theme="dark"] .minimal-topnav {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+html[data-mode="order"][data-theme="light"] .minimal-topnav {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+/* Aether Living Twilight Backdrop with Scroll-Linked Camera Depth-of-Field */
+.aether-sky-layer {
+  transform: scale(var(--aether-sky-scale, 1));
+  filter: blur(var(--aether-dof-blur, 0px));
+  will-change: transform, filter;
+}
+
+.aether-dof-scrim {
+  opacity: var(--aether-dof-dim, 0.08);
+  will-change: opacity;
+}
+
+@keyframes twilight-drift-a {
+  0%, 100% {
+    transform: translate3d(-4%, -2%, 0) scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(5%, 3%, 0) scale(1.09);
+    opacity: 0.92;
+  }
+}
+
+@keyframes twilight-drift-b {
+  0%, 100% {
+    transform: translate3d(4%, 3%, 0) scale(1.06);
+    opacity: 0.6;
+  }
+  50% {
+    transform: translate3d(-5%, -2%, 0) scale(0.96);
+    opacity: 0.84;
+  }
+}
+
+@keyframes twilight-beam {
+  0%, 100% {
+    transform: rotate(-28deg) translate3d(-2%, 0, 0);
+    opacity: 0.2;
+  }
+  50% {
+    transform: rotate(-23deg) translate3d(4%, 0, 0);
+    opacity: 0.34;
+  }
+}
+
+@keyframes eq-wave {
+  0%, 100% {
+    transform: scaleY(0.32);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sky-cloud-a {
+    animation: twilight-drift-a 22s ease-in-out infinite;
+  }
+  .sky-cloud-b {
+    animation: twilight-drift-b 28s ease-in-out infinite;
+  }
+  .sky-beam {
+    animation: twilight-beam 18s ease-in-out infinite;
+  }
+  .eq-line {
+    transform-origin: bottom;
+    animation: eq-wave 1.15s ease-in-out infinite;
+  }
+}
+
+[data-ambient-paused="true"] .sky-cloud-a,
+[data-ambient-paused="true"] .sky-cloud-b,
+[data-ambient-paused="true"] .sky-beam {
+  animation-play-state: paused;
+}
+
+/* Horizontal Filmstrip with Scrollability Fade Hints (Modern Web Guidance) */
+.filmstrip-scroller {
+  overflow-x: auto;
+  overflow-y: visible;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 3rem;
+  scrollbar-width: none;
+  --fade-size: 4rem;
+  mask:
+    linear-gradient(black, black) no-clip subtract,
+    linear-gradient(to right, black, transparent) 0 0 / var(--fade-start) 100% no-repeat no-clip,
+    linear-gradient(to right, transparent, black) 100% 0 / var(--fade-end) 100% no-repeat no-clip;
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, black 4%, black 96%, transparent 100%);
+}
+
+.filmstrip-scroller::-webkit-scrollbar {
+  display: none;
+}
+
+@supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
+  .filmstrip-scroller {
+    -webkit-mask-image: none;
+    animation: reveal-fade-start linear both, hide-fade-end linear both;
+    animation-timeline: scroll(self inline);
+    animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
+  }
+
+  @keyframes reveal-fade-start {
+    to {
+      --fade-start: var(--fade-size);
+    }
+  }
+
+  @keyframes hide-fade-end {
+    from {
+      --fade-end: var(--fade-size);
+    }
+  }
+}
+
+@supports not ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
+  .filmstrip-scroller {
+    transition: --fade-start 0.2s, --fade-end 0.2s;
+  }
+  .filmstrip-scroller.more-start {
+    --fade-start: var(--fade-size);
+  }
+  .filmstrip-scroller.more-end {
+    --fade-end: var(--fade-size);
+  }
+}
+
+/* Manifesto Scroll-Illuminated Lines */
+.manifesto-line {
+  opacity: var(--line-opacity, 1);
+  filter: blur(var(--line-blur, 0px));
+  transition: opacity 120ms linear, filter 120ms linear;
+  will-change: opacity, filter;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aether-sky-layer,
+  .manifesto-line {
+    transform: none !important;
+    filter: none !important;
+    opacity: 1 !important;
+  }
+  .aether-dof-scrim {
+    opacity: 0.34 !important;
+  }
+}
+
+/* Smooth Borderless Accordion Expansion (ORDER Case Studies) */
+.case-accordion-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+.case-accordion-panel[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.case-accordion-inner {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .case-accordion-panel {
+    transition:
+      grid-template-rows 340ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 260ms ease;
+  }
+}
+
+/* Minimal Borderless Native <dialog> Command Palette */
+dialog.cmd-dialog {
+  margin: auto;
+  margin-top: min(14vh, 108px);
+  padding: 0;
+  width: min(600px, calc(100vw - 32px));
+  max-height: min(74dvh, 580px);
+  border: 0;
+  border-radius: 16px;
+  background: var(--dialog-veil);
+  color: var(--text-primary);
+  box-shadow: 0 36px 90px -24px rgba(0, 0, 0, 0.52);
+  backdrop-filter: blur(32px) saturate(180%);
+  -webkit-backdrop-filter: blur(32px) saturate(180%);
+  overflow: hidden;
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.22s;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.cmd-dialog {
+    transform: translateY(-10px) scale(0.98);
+  }
+}
+
+dialog.cmd-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.cmd-dialog::backdrop {
+  background-color: rgba(0, 0, 0, 0);
+  backdrop-filter: blur(0px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 0.22s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+dialog.cmd-dialog[open]:where(:not([data-closing])) {
+  opacity: 1;
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: translateY(0) scale(1);
+
+    @starting-style {
+      transform: translateY(-10px) scale(0.98);
+    }
+  }
+
+  &::backdrop {
+    background-color: rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(8px);
+
+    @starting-style {
+      background-color: rgba(0, 0, 0, 0);
+      backdrop-filter: blur(0px);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.cmd-dialog,
+  dialog.cmd-dialog::backdrop {
+    transition-duration: 0.08s;
+  }
+}
+
+/* ==================== READING PROGRESS HAIRLINE (Modern Web Guidance) ==================== */
+.reading-progress-line {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 48px;
+  z-index: 35;
+  height: 1.5px;
+  background: var(--accent);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    @keyframes reading-progress-grow {
+      from {
+        transform: scaleX(0);
+      }
+      to {
+        transform: scaleX(1);
+      }
+    }
+
+    .reading-progress-line {
+      animation: reading-progress-grow auto linear;
+      animation-timeline: scroll(root);
+    }
+  }
+}
+
+/* ==================== BORDERLESS EDITORIAL PROSE & SHIKI DUAL THEME ==================== */
+.editorial-prose {
+  color: var(--text-secondary);
+  font-size: 0.96875rem;
+  line-height: 1.85;
+}
+
+.editorial-prose > :first-child {
+  margin-top: 0;
+}
+
+.editorial-prose h2 {
+  margin-top: 3rem;
+  margin-bottom: 1rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--hairline);
+  color: var(--text-primary);
+  font-size: clamp(1.3rem, 2.2vw, 1.65rem);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+  scroll-margin-top: 5.5rem;
+}
+
+.editorial-prose h3 {
+  margin-top: 2.1rem;
+  margin-bottom: 0.75rem;
+  color: var(--text-primary);
+  font-size: 1.1rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  scroll-margin-top: 5.5rem;
+}
+
+.editorial-prose h4 {
+  margin-top: 1.5rem;
+  margin-bottom: 0.5rem;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  font-weight: 600;
+  scroll-margin-top: 5.5rem;
+}
+
+.editorial-prose p {
+  margin-top: 1.15rem;
+  margin-bottom: 1.15rem;
+}
+
+.editorial-prose strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.editorial-prose a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  text-underline-offset: 4px;
+  transition: text-decoration-color 180ms ease;
+}
+
+.editorial-prose a:hover {
+  text-decoration-color: var(--accent);
+}
+
+.editorial-prose ul,
+.editorial-prose ol {
+  margin-top: 1.1rem;
+  margin-bottom: 1.25rem;
+  padding-left: 1.35rem;
+}
+
+.editorial-prose ul {
+  list-style-type: disc;
+}
+
+.editorial-prose ol {
+  list-style-type: decimal;
+}
+
+.editorial-prose li {
+  margin-top: 0.45rem;
+  margin-bottom: 0.45rem;
+}
+
+.editorial-prose li::marker {
+  color: var(--text-tertiary);
+}
+
+.editorial-prose blockquote {
+  margin: 1.75rem 0;
+  padding: 0.15rem 0 0.15rem 1.25rem;
+  border-left: 1.5px solid var(--accent);
+  color: var(--text-secondary);
+}
+
+.editorial-prose blockquote p {
+  margin: 0.4rem 0;
+}
+
+.editorial-prose hr {
+  margin: 2.5rem 0;
+  border: 0;
+  border-top: 1px solid var(--hairline);
+}
+
+.editorial-prose :not(pre) > code {
+  font-family: var(--font-mono);
+  font-size: 0.84em;
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+  padding: 0.14em 0.4em;
+}
+
+.editorial-prose table {
+  width: 100%;
+  margin: 1.75rem 0;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.editorial-prose th,
+.editorial-prose td {
+  padding: 0.65rem 0.75rem 0.65rem 0;
+  text-align: left;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.editorial-prose th {
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.editorial-prose img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin: 2rem 0;
+}
+
+/* Shiki Dual-Theme Synchronization (#FAF9F5 Light <-> #000000 Dark, Anti-Box Hairline Frame) */
+.editorial-prose .code-block-shell {
+  position: relative;
+  margin: 1.85rem 0;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
+  background: color-mix(in srgb, var(--text-primary) 2.6%, transparent);
+}
+
+.editorial-prose .code-block-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--hairline);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.editorial-prose .code-copy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color 160ms ease, opacity 160ms ease;
+}
+
+.editorial-prose .code-copy-btn:hover {
+  color: var(--text-primary);
+}
+
+.editorial-prose .code-copy-btn[data-copied="true"] {
+  color: var(--accent);
+}
+
+.editorial-prose pre.astro-code {
+  margin: 0;
+  padding: 1.15rem 0.9rem;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.72;
+  background-color: transparent !important;
+}
+
+.editorial-prose .astro-code,
+.editorial-prose .astro-code span {
+  color: var(--shiki-light) !important;
+  background-color: transparent !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .editorial-prose .astro-code,
+  :root:not([data-theme="light"]) .editorial-prose .astro-code span {
+    color: var(--shiki-dark) !important;
+  }
+}
+
+html[data-theme="dark"] .editorial-prose .astro-code,
+html[data-theme="dark"] .editorial-prose .astro-code span {
+  color: var(--shiki-dark) !important;
+}
+
+/* KaTeX Math & Chemical Equations (Clean Overflow Handling) */
+.editorial-prose .katex-display {
+  margin: 1.8rem 0;
+  padding: 0.65rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  color: var(--text-primary);
+}
+
+.editorial-prose .katex {
+  color: var(--text-primary);
+  font-size: 1.03em;
+}

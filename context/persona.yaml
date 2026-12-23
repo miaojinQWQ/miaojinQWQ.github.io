@@ -1,0 +1,154 @@
+meta:
+  project_name: "Phase Transition — Dual-Mode Personal Homepage"
+  default_mode: "order" # order | aether
+  supported_languages: ["zh", "en"]
+  default_language: "zh"
+
+privacy_red_lines:
+  - "严禁公开具体宿舍门牌号、家庭详细住址、个人手机号、身份证或学号"
+  - "严禁泄露未公开发表的论文原始实验数据或他人未公开的稿件细节"
+  - "严禁编造任何未在 persona.yaml 或 MDX 文件中出现的奖项、论文、指标或评测分数"
+  - "遇到带有 [TODO] 标记的字段，在页面渲染时隐藏该入口或仅在开发环境显示占位提示，绝不输出乱码或假数据"
+
+identity:
+  order:
+    name_zh: "邓成淦"
+    name_en: "Chenggan Deng"
+    location_zh: "中国 · 广州"
+    location_en: "Guangzhou, China"
+    affiliation_zh: "华南农业大学 · 材料科学与工程（本科）"
+    affiliation_en: "B.Eng. Candidate in Materials Science & Engineering, South China Agricultural University"
+  aether:
+    handle: "AETHER"
+    tagline: "[TODO: 写一句最代表个人状态或价值观的签名]"
+
+contacts:
+  order: # 专业版公开入口
+    email: "2163755232@qq.com"
+    github: "https://github.com/miaojinQWQ"
+    cv_pdf: "[TODO: /files/Chenggan_Deng_CV.pdf 或留空]"
+  aether: # 个性版入口（暂未公开，待启用 AETHER 模式时再行补充）
+    netease_music: ""
+    steam: ""
+    bilibili: ""
+    youtube: ""
+    social_other: []
+
+# ==============================================================================
+# 模式一：ORDER（极简专业版 — 苹果官网硬件叙事 × 学术实验室 × 极客精密感）
+# ==============================================================================
+mode_order:
+  design_tone: "Apple Product Spec Editorial × Academic Research Lab × Restrained Geek Precision"
+  supports_theme_toggle: true # 必须同时支持极简亮色（Lab White）与精密暗色（Space Black）
+  supports_bilingual: true    # 必须完整支持 zh / en 无缝切换
+
+  headline:
+    zh: "电化学储能、第一性原理计算，与工程化的 AI 科研工作流。"
+    en: "Electrochemical Energy Storage, First-Principles Simulation, and Engineered AI Research Workflows."
+
+  bio:
+    zh: "材料科学与工程本科生，专注于电化学储能体系的实验表征与第一性原理计算（DFT），同时构建可复现的多智能体计算审计流水线，并长期保持对计算机硬件架构与电子设备的深度工程实践。"
+    en: "Undergraduate researcher in Materials Science & Engineering focusing on electrochemical energy storage and first-principles DFT calculations, building reproducible multi-agent computational workflows alongside hands-on PC hardware and electronics engineering."
+
+  # 严格按展示优先级分为三梯队
+  focus_tiers:
+    - tier: 1
+      id: "electrochemistry-dft"
+      title_zh: "电化学储能与第一性原理计算"
+      title_en: "Electrochemistry & First-Principles DFT"
+      summary_zh: "覆盖从湿法/干法电极制备、手套箱扣式电池组装与电化学测试，到基于 ORCA 6.1 与 CP2K 2023.2 的有限团簇及周期性体系吸附与机理模拟。"
+      summary_en: "End-to-end workflows spanning wet/dry electrode fabrication, glovebox coin-cell assembly, and electrochemical testing, paired with finite-cluster (ORCA 6.1) and periodic (CP2K 2023.2) DFT mechanism modeling."
+      keywords: ["Zn–I₂ Batteries", "ORCA 6.1", "CP2K 2023.2", "HRTEM FFT", "Blender bpy"]
+
+    - tier: 2
+      id: "ai-agent-workflows"
+      title_zh: "以对抗式多智能体审计，重塑超算自动化工作流。"
+      title_en: "Adversarial Multi-Agent Auditing for Autonomous HPC Workflows."
+      summary_zh: "面向周期性 DFT 计算构建多 Agent 交叉辩论与双盲对标协议；作业起算前执行口径封板与防烧钱提交护栏（submit_guard），产出后自动运行五步周期性物理验收（check_cp2k：身份口径、收敛性、几何与周期镜像防撞、BSSE/物理设定、算术与血缘归档），在接入 Slurm 超算集群前系统性拦截软件环境、数值与物理设定隐患。"
+      summary_en: "Engineered an adversarial multi-agent debate and double-blind benchmarking protocol for periodic DFT workflows. Inputs pass specification freeze and pre-flight cost/environment guardrails (submit_guard) prior to submission, while outputs undergo an automated five-step periodic physics audit (check_cp2k: spec identity, convergence, periodic image-clash inspection, BSSE/dispersion/vacuum physics rules, and arithmetic lineage archiving) before Slurm HPC execution."
+      keywords: ["Cross-Debate & Spec Freeze", "Pre-Flight Cost & Env Guard", "5-Step Periodic Physics Audit", "Cross-Engine Verification"]
+
+    - tier: 3
+      id: "hardware-electronics"
+      title_zh: "计算机维护与电子硬件深度实践"
+      title_en: "Computer Maintenance & Electronics Craft"
+      summary_zh: "校计算机维护队成员；熟悉桌面级 PC 硬件选型装机、BIOS 与固件调优、故障定位诊断、跨网段远程唤醒（WOL）与底层网络路由，对消费电子与音频硬件保持长期拆解式理解。"
+      summary_en: "Member of SCAU Computer Maintenance Team; hands-on experience in PC hardware troubleshooting, BIOS/firmware tuning, Wake-on-LAN remote infrastructure, custom traffic routing, and deep technical evaluation of consumer electronics."
+      keywords: ["Hardware Diagnostics", "BIOS & Firmware", "Networking / WOL", "Consumer Electronics"]
+
+  featured_projects:
+    - id: "periodic-dft-audit"
+      tier: 1
+      title_zh: "面向超算的周期性 DFT 自动化与多模型盲审流水线"
+      title_en: "Automated Periodic DFT & Multi-Model Blind Audit Pipeline for HPC"
+      status: "In Progress"
+      summary_zh: "基于 CP2K 2023.2 与 Slurm 超算架构构建「多 Agent 交叉辩论 → 提交前护栏（submit_guard） → 五步周期性物理自动审计（check_cp2k） → 跨引擎交叉仲裁与血缘归档」全链路质量保障流水线。"
+      summary_en: "End-to-end periodic DFT quality assurance pipeline built on CP2K 2023.2 and Slurm HPC: Multi-Agent Cross-Debate & Spec Freeze → Pre-Flight Guardrail (submit_guard) → 5-Step Periodic Physics Audit (check_cp2k) → Cross-Engine Arbitration & Lineage Archiving."
+      highlights: ["CP2K 2023.2", "submit_guard", "5-Step check_cp2k", "Cross-Debate QA"]
+
+    - id: "zn-i2-orca-kit"
+      tier: 1
+      title_zh: "水系锌碘电池团簇吸附计算与 orca-cluster-kit 工具包"
+      title_en: "Aqueous Zn–I₂ Cluster Adsorption Study & orca-cluster-kit"
+      status: "Completed"
+      summary_zh: "完成 16 组宿主体-碘物种吸附体系的 ORCA 6.1 计算，并沉淀为零依赖、带单元测试的 Python CLI 工具链。"
+      summary_en: "Completed a 16-system finite-cluster DFT adsorption study using ORCA 6.1 and packaged the workflow into a zero-dependency, unit-tested Python CLI toolkit."
+      highlights: ["ORCA 6.1", "Zero-Dependency Python", "Unit Tested"]
+
+    - id: "hrtem-fft-blender"
+      tier: 1
+      title_zh: "HRTEM 晶格条纹定量 FFT 标注与 Blender 机理可视化"
+      title_en: "Quantitative HRTEM Lattice-Fringe FFT Tool & Blender bpy Visualization"
+      status: "Completed"
+      summary_zh: "开发基于 Python FFT 的高分辨透射电镜晶面间距定量分析标注工具，并结合 Blender 程序化脚本生成科研机制渲染图。"
+      summary_en: "Python FFT toolkit for quantitative HRTEM lattice-fringe annotation paired with procedural Blender (bpy) scripts for publication-grade scientific rendering."
+      highlights: ["Before/After Slider Showcase", "FFT Analysis", "Blender bpy"]
+
+    - id: "hardware-ops-notes"
+      tier: 3
+      title_zh: "硬件维护、自托管网关与跨端网络工程实践"
+      title_en: "Hardware Maintenance, Self-Hosted Routing & Remote Infrastructure"
+      status: "Ongoing"
+      summary_zh: "涵盖高校计算机维护实战案例、跨城 Wake-on-LAN 远程唤醒方案、自托管 API 路由监控及桌面端自动化工具链。"
+      summary_en: "Practical engineering notes covering campus PC repair cases, cross-city Wake-on-LAN setups, self-hosted API gateway monitoring, and desktop automation."
+      highlights: ["Diagnostics", "Networking", "Self-Hosted"]
+
+# ==============================================================================
+# 模式二：AETHER（暂已通过 src/config/features.ts 封印，个人素材保留于本地备份）
+# ==============================================================================
+mode_aether:
+  design_tone: "Atmospheric Twilight Canvas × Minimalist Digital Salon"
+  writing_voice: ""
+
+  modules:
+    music_lounge:
+      title: "声音与深夜歌单"
+      vibe: ""
+      featured_artists: []
+      signature_tracks: []
+
+    reviews_vault:
+      title: "深度评测与主观长评"
+      categories:
+        - id: "audio"
+          label: "耳机与声学评测"
+          items: []
+        - id: "electronics"
+          label: "电子与数码硬件评测"
+          items: []
+        - id: "games"
+          label: "游戏深度评论与足迹"
+          items: []
+
+    anime_and_cinema:
+      title: "动画、电影与原声收藏"
+      favorites: []
+
+    manifesto_and_brands:
+      title: "理念、审美与欣赏的品牌"
+      values: []
+      admired_brands: []
+
+    visual_playground:
+      title: "光影与交互实验场"
+      description: ""

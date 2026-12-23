@@ -1,0 +1,89 @@
+---
+import { getCollection } from 'astro:content';
+import 'katex/dist/katex.min.css';
+import ArticleToc from '../../components/editorial/ArticleToc';
+import {
+  NoteArticleFooter,
+  NoteArticleHeader,
+} from '../../components/editorial/NoteArticleChrome';
+import ProseEnhancer from '../../components/editorial/ProseEnhancer';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import {
+  estimateReadingMinutes,
+  formatIsoDate,
+  type NoteSummaryItem,
+} from '../../lib/content';
+
+export async function getStaticPaths() {
+  const entries = (await getCollection('notes'))
+    .filter((entry) => import.meta.env.DEV || !entry.data.draft)
+    .sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
+
+  return entries.map((entry, idx) => ({
+    params: { slug: entry.slug },
+    props: {
+      entry,
+      prev:
+        idx + 1 < entries.length
+          ? {
+              slug: entries[idx + 1].slug,
+              title: entries[idx + 1].data.title,
+              title_en: entries[idx + 1].data.title_en,
+            }
+          : null,
+      next:
+        idx > 0
+          ? {
+              slug: entries[idx - 1].slug,
+              title: entries[idx - 1].data.title,
+              title_en: entries[idx - 1].data.title_en,
+            }
+          : null,
+    },
+  }));
+}
+
+const { entry, prev, next } = Astro.props;
+const { Content, headings } = await entry.render();
+
+const note: NoteSummaryItem = {
+  slug: entry.slug,
+  title: entry.data.title,
+  title_en: entry.data.title_en,
+  summary: entry.data.summary,
+  summary_en: entry.data.summary_en,
+  dateISO: formatIsoDate(entry.data.date),
+  updatedISO: entry.data.updated ? formatIsoDate(entry.data.updated) : undefined,
+  category: entry.data.category,
+  tags: entry.data.tags,
+  lang: entry.data.lang,
+  draft: entry.data.draft,
+  readingMinutes: estimateReadingMinutes(entry.body),
+};
+---
+
+<BaseLayout
+  title={`${entry.data.title} · Notes | Chenggan Deng`}
+  description={entry.data.summary}
+  pageType="notes"
+>
+  <div class="reading-progress-line" aria-hidden="true" />
+
+  <main class="mx-auto min-h-dvh max-w-6xl px-6 pt-28 pb-28 sm:px-10 sm:pt-36">
+    <div class="mx-auto grid max-w-5xl grid-cols-1 gap-14 xl:grid-cols-[minmax(0,1fr)_220px]">
+      <div class="min-w-0 max-w-[68ch]">
+        <NoteArticleHeader client:load note={note} />
+
+        <article class="editorial-prose mt-10">
+          <Content />
+        </article>
+
+        <NoteArticleFooter client:load prev={prev} next={next} />
+      </div>
+
+      <ArticleToc client:load headings={headings} />
+    </div>
+  </main>
+
+  <ProseEnhancer client:load />
+</BaseLayout>

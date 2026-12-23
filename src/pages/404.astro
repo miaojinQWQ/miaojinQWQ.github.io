@@ -1,0 +1,12 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import NotFoundView from '../components/NotFoundView';
+---
+
+<BaseLayout
+  title="404 · 邓成淦 | Chenggan Deng"
+  description="页面未找到 — 邓成淦（Chenggan Deng）个人主页。"
+  pageType="404"
+>
+  <NotFoundView client:load />
+</BaseLayout>

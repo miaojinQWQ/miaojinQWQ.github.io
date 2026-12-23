@@ -1,0 +1,47 @@
+{
+  "assets": [
+    {
+      "id": "order-hero-visual",
+      "mode": "order",
+      "slot": "hero_showcase",
+      "type": "image_or_video",
+      "status": "pending",
+      "file": "/media/order-crystal-hero.webm",
+      "poster": "/media/order-crystal-hero.webp",
+      "fallback": "webgl_crystal_lattice",
+      "notes": "苹果风极简静物：暗调/亮调精密晶体与电化学微观几何结构"
+    },
+    {
+      "id": "phase-transition-bridge",
+      "mode": "transition",
+      "slot": "mode_switch_bridge",
+      "type": "video",
+      "status": "pending",
+      "file": "/media/phase-transition.webm",
+      "fallback": "view_transition_radial",
+      "notes": "首帧精密晶体格栅 -> 尾帧新海诚霞光云海（2~3秒，支持正放与倒放）"
+    },
+    {
+      "id": "aether-hero-loop",
+      "mode": "aether",
+      "slot": "hero_background",
+      "type": "video",
+      "status": "pending",
+      "file": "/media/aether-twilight-loop.webm",
+      "poster": "/media/aether-twilight-loop.webp",
+      "overlay_text_theme": "light",
+      "fallback": "webgl_twilight_shader",
+      "notes": "新海诚风黄昏积雨云与丁达尔光束 6 秒无缝循环背景"
+    },
+    {
+      "id": "aether-avatar",
+      "mode": "aether",
+      "slot": "avatar_and_404",
+      "type": "image",
+      "status": "pending",
+      "file": "/media/miaojin-avatar.webp",
+      "fallback": "stylized_monogram",
+      "notes": "淼金QWQ 专属视觉形象，用于个性版名片与 404 彩蛋"
+    }
+  ]
+}

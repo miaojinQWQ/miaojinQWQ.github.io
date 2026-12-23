@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <style>
+    .ink { stroke: #111111; }
+    .dot { fill: #0284C7; }
+    @media (prefers-color-scheme: dark) {
+      .ink { stroke: #F5F5F7; }
+      .dot { fill: #38BDF8; }
+    }
+  </style>
+  <!-- Minimalist chamfered geometric frame & architectural 'D' monogram -->
+  <path
+    class="ink"
+    d="M14 10H36L52 24V40L36 54H14V10Z"
+    stroke-width="3.6"
+    stroke-linejoin="miter"
+  />
+  <path
+    class="ink"
+    d="M23 20H33.5L42 27.5V36.5L33.5 44H23V20Z"
+    stroke-width="2.2"
+    stroke-opacity="0.45"
+  />
+  <circle class="dot" cx="31" cy="32" r="3.4" />
+</svg>

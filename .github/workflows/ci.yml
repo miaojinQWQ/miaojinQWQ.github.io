@@ -1,0 +1,46 @@
+name: PR CI Quality Gate
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Test, Typecheck & Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Vitest unit & privacy guard suite
+        run: npm run test
+
+      - name: Run Astro & TypeScript checks
+        run: npx astro check && npx tsc --noEmit
+
+      - name: Build production static site
+        run: npm run build
+
+      - name: Verify zero raw [TODO] leaks in built HTML
+        run: |
+          if grep -RIn --include="*.html" "\[TODO:" dist/; then
+            echo "ERROR: Raw [TODO: string leaked into production dist/ HTML!"
+            exit 1
+          fi
+          echo "PASS: Zero raw [TODO: leaks found in dist/ HTML."

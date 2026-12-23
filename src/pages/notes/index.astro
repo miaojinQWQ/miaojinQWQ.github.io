@@ -1,0 +1,38 @@
+---
+import { getCollection } from 'astro:content';
+import NotesListView from '../../components/editorial/NotesListView';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import {
+  estimateReadingMinutes,
+  formatIsoDate,
+  type NoteSummaryItem,
+} from '../../lib/content';
+
+const allEntries = await getCollection('notes');
+const visibleEntries = allEntries
+  .filter((entry) => import.meta.env.DEV || !entry.data.draft)
+  .sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
+
+const notes: NoteSummaryItem[] = visibleEntries.map((entry) => ({
+  slug: entry.slug,
+  title: entry.data.title,
+  title_en: entry.data.title_en,
+  summary: entry.data.summary,
+  summary_en: entry.data.summary_en,
+  dateISO: formatIsoDate(entry.data.date),
+  updatedISO: entry.data.updated ? formatIsoDate(entry.data.updated) : undefined,
+  category: entry.data.category,
+  tags: entry.data.tags,
+  lang: entry.data.lang,
+  draft: entry.data.draft,
+  readingMinutes: estimateReadingMinutes(entry.body),
+}));
+---
+
+<BaseLayout
+  title="技术笔记 · 邓成淦 | Chenggan Deng"
+  description="第一性原理计算（ORCA / CP2K）、多智能体超算工程与桌面硬件维护技术笔记专栏。"
+  pageType="notes"
+>
+  <NotesListView client:load notes={notes} />
+</BaseLayout>

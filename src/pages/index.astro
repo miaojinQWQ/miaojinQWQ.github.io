@@ -1,0 +1,51 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import SandboxExperience from '../components/sandbox/SandboxExperience';
+import { hasExpandedMdxBody, type ProjectCaseItem } from '../lib/content';
+import {
+  loadMediaManifest,
+  loadPersona,
+  resolveOrderContacts,
+  sanitizePersonaForClient,
+} from '../lib/context';
+
+const rawPersona = loadPersona();
+const orderContacts = resolveOrderContacts(rawPersona);
+const persona = sanitizePersonaForClient(rawPersona, import.meta.env.DEV);
+const mediaManifest = loadMediaManifest();
+
+const projectEntries = (await getCollection('projects')).sort(
+  (a, b) => a.data.order - b.data.order,
+);
+
+const projects: ProjectCaseItem[] = projectEntries.map((entry) => ({
+  slug: entry.slug,
+  order: entry.data.order,
+  tier: entry.data.tier,
+  indexTag: entry.data.indexTag,
+  domain: entry.data.domain,
+  title: entry.data.title,
+  summary: entry.data.summary,
+  stack: entry.data.stack,
+  repoUrl: entry.data.repoUrl,
+  details: entry.data.details,
+  visuals: entry.data.visuals,
+  hasLongform: hasExpandedMdxBody(entry.body),
+}));
+---
+
+<BaseLayout
+  title="邓成淦 | Chenggan Deng"
+  description="邓成淦（Chenggan Deng）— 华南农业大学材料科学与工程本科在读。聚焦电化学储能体系与第一性原理计算（ORCA / CP2K）、对抗式多智能体超算自动化流水线与计算机硬件工程。"
+  pageType="home"
+>
+  <SandboxExperience
+    client:load
+    persona={persona}
+    mediaManifest={mediaManifest}
+    orderContacts={orderContacts}
+    projects={projects}
+    isDev={import.meta.env.DEV}
+  />
+</BaseLayout>

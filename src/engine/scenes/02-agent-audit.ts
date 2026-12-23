@@ -1,0 +1,1138 @@
+import {
+  type Camera3D,
+  type ProjectedPoint,
+  type Vec3,
+  clamp,
+  drawCubicBezier3D,
+  drawLine3D,
+  drawPolyline3D,
+  drawTiltedPlane3D,
+  easeInOutCubic,
+  easeOutCubic,
+  evalCubicBezier3D,
+  lerp,
+  project3D,
+  smoothstep,
+} from '../../lib/canvas3d';
+import { getDictionary } from '../../lib/i18n';
+import { setLayerVisual } from '../core/hud-utils';
+import type {
+  CpuCoreHandoff,
+  HandoffState,
+  RelayFrameState,
+  RelayHudBindings,
+  RelayScenePlugin,
+} from '../core/types';
+import { drawFlagshipCpu3D } from '../primitives/flagship-cpu';
+
+const TRIAD_POS: Vec3 = [-212, 0, 14];
+const GUARD_X = -114;
+const GATE_XS: [number, number, number, number, number] = [-82, -46, -10, 26, 62];
+const CPU_WORLD_POS: Vec3 = [190, 0, 6];
+const CPU_WORLD_SIZE: Vec3 = [110, 120, 12];
+
+// Normalized scene-local handoff segment weights matching exact choreography proportions
+const PRE_WEIGHT = 0.14 / 0.78;
+const IN_GAP_WEIGHT = 0.16 / 0.78;
+const OUT_GAP_WEIGHT = 0.24 / 0.78;
+
+function drawLockBracket3D(
+  ctx: CanvasRenderingContext2D,
+  pt: ProjectedPoint,
+  half: number,
+  color: string,
+  lineWidth: number,
+  withCrosshair = false,
+): void {
+  const c = half * 0.38;
+  const x0 = pt.x - half;
+  const x1 = pt.x + half;
+  const y0 = pt.y - half;
+  const y1 = pt.y + half;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lineWidth;
+  ctx.beginPath();
+  ctx.moveTo(x0, y0 + c); ctx.lineTo(x0, y0); ctx.lineTo(x0 + c, y0);
+  ctx.moveTo(x1 - c, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1, y0 + c);
+  ctx.moveTo(x1, y1 - c); ctx.lineTo(x1, y1); ctx.lineTo(x1 - c, y1);
+  ctx.moveTo(x0 + c, y1); ctx.lineTo(x0, y1); ctx.lineTo(x0, y1 - c);
+  if (withCrosshair) {
+    const gap = half * 0.34;
+    const ext = half * 1.28;
+    ctx.moveTo(pt.x - ext, pt.y); ctx.lineTo(pt.x - gap, pt.y);
+    ctx.moveTo(pt.x + gap, pt.y); ctx.lineTo(pt.x + ext, pt.y);
+    ctx.moveTo(pt.x, pt.y - ext); ctx.lineTo(pt.x, pt.y - gap);
+    ctx.moveTo(pt.x, pt.y + gap); ctx.lineTo(pt.x, pt.y + ext);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function rotTiltedOrbit(r: number, angle: number, tiltX: number, tiltY: number): Vec3 {
+  const lx = Math.cos(angle) * r;
+  const ly = Math.sin(angle) * r;
+  const cx = Math.cos(tiltX);
+  const sx = Math.sin(tiltX);
+  const y1 = ly * cx;
+  const z1 = ly * sx;
+  const cy = Math.cos(tiltY);
+  const sy = Math.sin(tiltY);
+  const x2 = lx * cy + z1 * sy;
+  const z2 = -lx * sy + z1 * cy;
+  return [x2, y1, z2];
+}
+
+function drawHeterogeneousAgentGlyph(
+  ctx: CanvasRenderingContext2D,
+  pt: ProjectedPoint,
+  kind: 0 | 1 | 2,
+  radius: number,
+  stroke: string,
+  accent: string,
+  fill: string,
+): void {
+  ctx.save();
+  ctx.translate(pt.x, pt.y);
+
+  if (kind === 0) {
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 1.15, 0, Math.PI * 2);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(0, -radius * 0.78);
+    ctx.lineTo(radius * 0.78, 0);
+    ctx.lineTo(0, radius * 0.78);
+    ctx.lineTo(-radius * 0.78, 0);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(1.8, radius * 0.28), 0, Math.PI * 2);
+    ctx.fill();
+  } else if (kind === 1) {
+    ctx.beginPath();
+    for (let i = 0; i < 6; i += 1) {
+      const a = (i / 6) * Math.PI * 2 - Math.PI / 6;
+      const hx = Math.cos(a) * radius * 0.95;
+      const hy = Math.sin(a) * radius * 0.95;
+      if (i === 0) ctx.moveTo(hx, hy);
+      else ctx.lineTo(hx, hy);
+    }
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 1.15;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.42, 0, Math.PI * 2);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 0.95;
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.96, 0.25, Math.PI - 0.25);
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 1.25;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.96, Math.PI + 0.25, Math.PI * 2 - 0.25);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 1.25;
+    ctx.stroke();
+
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.56, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
+
+    ctx.fillStyle = stroke;
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(1.5, radius * 0.22), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+}
+
+export function computeAgentStageCamera(
+  w: number,
+  h: number,
+  px: number,
+  py: number,
+): Camera3D {
+  const isMobile = w < 640;
+  const k0 = 820 / 760;
+  const targetFracW = isMobile ? 0.91 : w < 1024 ? 0.82 : 0.72;
+  const targetFracH = isMobile ? 0.40 : 0.52;
+  const scaleByW = (w * targetFracW) / (548 * k0);
+  const scaleByH = (h * targetFracH) / (248 * k0);
+  const stageScale = clamp(Math.min(scaleByW, scaleByH), 0.45, 1.56);
+
+  return {
+    cx: w * 0.5,
+    cy: h * (isMobile ? 0.63 : 0.62),
+    scale: stageScale,
+    yaw: -0.20 + px * 0.09,
+    pitch: 1.02 + py * 0.06,
+    fov: 820,
+    camZ: 760,
+  };
+}
+
+function computeLocalCursor(scene: RelayFrameState['scene']): number {
+  return (
+    (scene.preEntryProgress - 1) * PRE_WEIGHT +
+    (scene.incomingProgress - 1) * IN_GAP_WEIGHT +
+    scene.localProgress +
+    scene.outgoingProgress * OUT_GAP_WEIGHT
+  );
+}
+
+let lastTelemetryKey = '';
+
+/**
+ * Scene 02 — Molecular Bezier Reassembly -> Multi-Agent Adversarial Debate Triad ->
+ * submit_guard -> 5-Step Periodic Physics Audit Corridor -> 3D Flagship Compute Core.
+ *
+ * Receives molecular vertices from `handoff.particles` and passes the live 3D Compute
+ * Core baton (`handoff.cpuCore`) cleanly to Scene 03.
+ */
+export const agentAuditScene: RelayScenePlugin = {
+  id: 'agent-audit',
+  navAnchor: 'order-agent',
+  trackSelector: '[data-relay-scene="agent-audit"]',
+  trackMode: 'sticky',
+  preEntryFraction: 0.14 / 1.44,
+  defaultJumpProgress: 0.56,
+
+  dispose(): void {
+    lastTelemetryKey = '';
+  },
+
+  render(ctx: CanvasRenderingContext2D, frameState: RelayFrameState, handoff: HandoffState): void {
+    const { w, h, timeSec, px, py, palette, lang, scene, suppressTransients } = frameState;
+    const baseCam = computeAgentStageCamera(w, h, px, py);
+    const s = computeLocalCursor(scene);
+
+    const cpuWaveP = smoothstep(0.5641, 0.9231, s);
+    const cpuPulse = smoothstep(0.6154, 0.8974, s);
+    const isOutHandoff = scene.outgoingProgress > 0;
+
+    const cpuHandoff: CpuCoreHandoff = {
+      cam: baseCam,
+      worldCenter: CPU_WORLD_POS,
+      size: CPU_WORLD_SIZE,
+      screenAnchor: project3D(CPU_WORLD_POS, baseCam),
+      waveP: Math.max(cpuWaveP, isOutHandoff ? 1 : 0),
+      pulseStrength: Math.max(cpuPulse, isOutHandoff ? 0.88 : 0),
+    };
+    // Always publish live Compute Core baton so downstream Scene 03 tracks live parallax & resize
+    handoff.cpuCore = cpuHandoff;
+
+    // Completely idle before pre-entry or once Triad/Guard/Gates finish retreating (out > 0.665)
+    if ((scene.preEntryProgress <= 0 && scene.incomingProgress <= 0) || scene.outgoingProgress > 0.665) {
+      return;
+    }
+
+    const isNarrow = w < 640;
+    const dict = getDictionary(lang).order.agentStage;
+    const stageScale = baseCam.scale;
+
+    handoff.activeAnchor3D = CPU_WORLD_POS;
+    handoff.activeScreenAnchor = cpuHandoff.screenAnchor;
+
+    // Unified smooth reveal timing (lasers strictly wait until structural frames reach 45% reveal)
+    const revealRaw = smoothstep(-0.3333, 0.0256, s);
+    const frameReveal = easeOutCubic(clamp(revealRaw / 0.48, 0, 1));
+    const laserIgnite = easeInOutCubic(smoothstep(0.45, 0.72, revealRaw));
+
+    // Outgoing retreat: Triad, Guard & 5 Gates vanish cleanly across outgoingProgress [0, 0.6125]
+    const relayP = clamp(scene.outgoingProgress * (0.24 / 0.42), 0, 1);
+    const retreatP = easeInOutCubic(clamp(relayP / 0.35, 0, 1));
+    const retreatAlpha = 1 - retreatP;
+    const sceneAlpha = frameReveal * retreatAlpha;
+
+    const retreatCam: Camera3D = {
+      ...baseCam,
+      cx: baseCam.cx - retreatP * w * 0.14,
+      scale: baseCam.scale * lerp(1, 0.76, retreatP),
+      camZ: baseCam.camZ + retreatP * 180,
+    };
+
+    // --- Relay 01 -> 02: Molecular Vertices Magnetic Bezier Reassembly into Debate Triad ---
+    const morphT = smoothstep(-0.3846, 0.0, s);
+    const sourceMolPoints = handoff.particles;
+    if (!suppressTransients && s >= -0.3846 && s <= 0.0769 && sourceMolPoints.length > 0) {
+      const trailFade = 1 - smoothstep(-0.0513, 0.0769, s);
+      const triadScreen = project3D(TRIAD_POS, baseCam);
+      if (triadScreen) {
+        ctx.save();
+        for (let i = 0; i < sourceMolPoints.length; i += 1) {
+          const sp = sourceMolPoints[i];
+          const delay = (i % 9) * 0.025;
+          const p = easeInOutCubic(clamp((morphT - delay) / (1 - delay * 0.5), 0, 1));
+          const ang = (i / sourceMolPoints.length) * Math.PI * 2;
+          const targetX = triadScreen.x + Math.cos(ang) * 42 * stageScale;
+          const targetY = triadScreen.y + Math.sin(ang) * 30 * stageScale;
+
+          const ctrl1X = lerp(sp.screenX, targetX, 0.32);
+          const ctrl1Y = sp.screenY - (i % 2 === 0 ? 1 : -1) * 90;
+          const ctrl2X = lerp(sp.screenX, targetX, 0.72);
+          const ctrl2Y = targetY + (i % 2 === 0 ? -42 : 42);
+
+          const posAt = (u: number): [number, number] => {
+            const v = 1 - u;
+            return [
+              v * v * v * sp.screenX +
+                3 * v * v * u * ctrl1X +
+                3 * v * u * u * ctrl2X +
+                u * u * u * targetX,
+              v * v * v * sp.screenY +
+                3 * v * v * u * ctrl1Y +
+                3 * v * u * u * ctrl2Y +
+                u * u * u * targetY,
+            ];
+          };
+
+          const head = posAt(p);
+          const tail = posAt(Math.max(0, p - 0.14));
+          ctx.globalAlpha = trailFade * (sp.accent ? 0.88 : 0.52);
+          ctx.strokeStyle = sp.accent ? palette.accent : palette.strokeMid;
+          ctx.lineWidth = sp.accent ? 1.2 : 0.85;
+          ctx.beginPath();
+          ctx.moveTo(tail[0], tail[1]);
+          ctx.lineTo(head[0], head[1]);
+          ctx.stroke();
+
+          ctx.fillStyle = sp.accent ? palette.accent : palette.textPrimary;
+          ctx.beginPath();
+          ctx.arc(head[0], head[1], sp.accent ? 2.1 : 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    // Synthetic convergence fallback if jumped directly into incoming handoff
+    if (!suppressTransients && s >= -0.3333 && s <= 0.0256 && sourceMolPoints.length === 0) {
+      const triadScreen = project3D(TRIAD_POS, baseCam);
+      if (triadScreen) {
+        ctx.save();
+        const fade = 1 - smoothstep(-0.1026, 0.0256, s);
+        for (let i = 0; i < 24; i += 1) {
+          const a = (i / 24) * Math.PI * 2;
+          const r = lerp(250, 42, easeOutCubic(morphT)) * stageScale;
+          ctx.globalAlpha = fade * (i % 3 === 0 ? 0.75 : 0.42);
+          ctx.fillStyle = i % 3 === 0 ? palette.accent : palette.strokePrimary;
+          ctx.beginPath();
+          ctx.arc(
+            triadScreen.x + Math.cos(a) * r,
+            triadScreen.y + Math.sin(a) * r * 0.65,
+            1.8,
+            0,
+            Math.PI * 2,
+          );
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    if (sceneAlpha > 0.008) {
+      // Reversible scroll-driven engineering storyline across s ∈ [-0.0769, 0.8974]
+      const auditP = clamp((s + 0.0769) / 0.9744, 0, 1);
+      const specFreezeP = easeInOutCubic(smoothstep(0.12, 0.26, auditP));
+      const guardPassP = smoothstep(0.18, 0.30, auditP);
+      const defectEnv =
+        smoothstep(0.30, 0.36, auditP) * (1 - smoothstep(0.64, 0.70, auditP));
+      const defectActive = defectEnv > 0.008;
+      const returnLoopP = clamp((auditP - 0.42) / 0.26, 0, 1);
+      const reConsensusFlare =
+        smoothstep(0.62, 0.68, auditP) * (1 - smoothstep(0.68, 0.78, auditP));
+      const verifiedP = smoothstep(0.76, 0.88, auditP);
+      const arbitrationP = smoothstep(0.74, 0.88, auditP);
+
+      const frameStroke = palette.strokes.agentFrame;
+      const gridStroke = palette.strokes.agentGrid;
+      const gateBaseFill = palette.fills.gateBase;
+
+      ctx.save();
+      ctx.globalAlpha = sceneAlpha;
+
+      // 1. LEFT: MULTI-AGENT ADVERSARIAL DEBATE TRIAD
+      const orbitSpecs: {
+        tiltX: number;
+        tiltY: number;
+        baseAngle: number;
+        kind: 0 | 1 | 2;
+        labelAlign: 'left' | 'center' | 'right';
+        labelOff: [number, number];
+      }[] = [
+        {
+          tiltX: lerp(0.56, 0.16, specFreezeP),
+          tiltY: lerp(-0.32, -0.06, specFreezeP),
+          baseAngle: 0.12,
+          kind: 0,
+          labelAlign: 'center',
+          labelOff: [10, 30],
+        },
+        {
+          tiltX: lerp(-0.66, -0.16, specFreezeP),
+          tiltY: lerp(0.44, 0.08, specFreezeP),
+          baseAngle: 2.34,
+          kind: 1,
+          labelAlign: 'center',
+          labelOff: [-10, 20],
+        },
+        {
+          tiltX: lerp(0.32, 0.08, specFreezeP),
+          tiltY: lerp(0.76, 0.18, specFreezeP),
+          baseAngle: 4.18,
+          kind: 2,
+          labelAlign: 'center',
+          labelOff: [-10, -18],
+        },
+      ];
+
+      const orbitR = lerp(60, 49, specFreezeP);
+      const orbitPhase = timeSec * 0.36;
+      const nodeWorlds: Vec3[] = [];
+      const nodeScreens: (ProjectedPoint | null)[] = [];
+
+      orbitSpecs.forEach((orb, idx) => {
+        const pts: Vec3[] = [];
+        const segs = 44;
+        for (let i = 0; i <= segs; i += 1) {
+          const a = (i / segs) * Math.PI * 2;
+          const rel = rotTiltedOrbit(orbitR, a, orb.tiltX, orb.tiltY);
+          pts.push([TRIAD_POS[0] + rel[0], TRIAD_POS[1] + rel[1], TRIAD_POS[2] + rel[2]]);
+        }
+
+        const ringColor =
+          specFreezeP > 0.45 && idx === 0
+            ? palette.accent
+            : reConsensusFlare > 0.1
+              ? palette.accent
+              : idx === 0
+                ? frameStroke
+                : gridStroke;
+
+        drawPolyline3D(
+          ctx,
+          retreatCam,
+          pts,
+          ringColor,
+          idx === 0 ? 1.05 : 0.85,
+          true,
+          undefined,
+          idx === 2 ? [4, 5] : undefined,
+        );
+
+        const nodeAngle = orb.baseAngle + Math.sin(orbitPhase + idx * 2.094) * 0.14;
+        const nRel = rotTiltedOrbit(orbitR, nodeAngle, orb.tiltX, orb.tiltY);
+        const nWorld: Vec3 = [
+          TRIAD_POS[0] + nRel[0],
+          TRIAD_POS[1] + nRel[1],
+          TRIAD_POS[2] + nRel[2],
+        ];
+        nodeWorlds.push(nWorld);
+        nodeScreens.push(project3D(nWorld, retreatCam));
+      });
+
+      const pairs: [number, number][] = [
+        [0, 1],
+        [1, 2],
+        [2, 0],
+      ];
+      pairs.forEach(([ia, ib], pi) => {
+        const a = nodeWorlds[ia];
+        const b = nodeWorlds[ib];
+        const mid: Vec3 = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5, (a[2] + b[2]) * 0.5];
+        const bow = lerp(24, 13, specFreezeP);
+
+        const cHigh1: Vec3 = [
+          lerp(a[0], mid[0], 0.55),
+          lerp(a[1], mid[1], 0.55),
+          lerp(a[2], mid[2], 0.55) + bow,
+        ];
+        const cHigh2: Vec3 = [
+          lerp(b[0], mid[0], 0.55),
+          lerp(b[1], mid[1], 0.55),
+          lerp(b[2], mid[2], 0.55) + bow,
+        ];
+        const cLow1: Vec3 = [
+          lerp(a[0], mid[0], 0.55),
+          lerp(a[1], mid[1], 0.55),
+          lerp(a[2], mid[2], 0.55) - bow * 0.72,
+        ];
+        const cLow2: Vec3 = [
+          lerp(b[0], mid[0], 0.55),
+          lerp(b[1], mid[1], 0.55),
+          lerp(b[2], mid[2], 0.55) - bow * 0.72,
+        ];
+
+        const arcStroke =
+          reConsensusFlare > 0.15 || specFreezeP > 0.65 ? palette.accentSoft : gridStroke;
+        drawCubicBezier3D(ctx, retreatCam, a, cHigh1, cHigh2, b, 18, arcStroke, 0.9);
+        drawCubicBezier3D(ctx, retreatCam, b, cLow2, cLow1, a, 18, gridStroke, 0.72, [2, 3]);
+
+        if (laserIgnite > 0.05) {
+          const uFwd = (timeSec * 0.72 + pi * 0.31) % 1;
+          const uRev = (timeSec * 0.64 + pi * 0.47 + 0.5) % 1;
+          const pFwd = project3D(evalCubicBezier3D(a, cHigh1, cHigh2, b, uFwd), retreatCam);
+          const pRev = project3D(evalCubicBezier3D(b, cLow2, cLow1, a, uRev), retreatCam);
+
+          ctx.save();
+          ctx.globalAlpha = sceneAlpha * laserIgnite;
+          if (pFwd) {
+            ctx.fillStyle = palette.accent;
+            ctx.beginPath();
+            ctx.arc(pFwd.x, pFwd.y, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          if (pRev) {
+            ctx.fillStyle =
+              specFreezeP < 0.45 && pi === 1 ? palette.danger : palette.textPrimary;
+            ctx.beginPath();
+            ctx.arc(pRev.x, pRev.y, 1.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      });
+
+      const triadPt = project3D(TRIAD_POS, retreatCam);
+      if (triadPt) {
+        const baseR = 12 * retreatCam.scale;
+        ctx.fillStyle = specFreezeP > 0.3 ? palette.accent : frameStroke;
+        ctx.beginPath();
+        ctx.arc(triadPt.x, triadPt.y, 3.4 * retreatCam.scale, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (specFreezeP > 0.05 && laserIgnite > 0.05) {
+          const freezeAlpha = sceneAlpha * specFreezeP * laserIgnite;
+          ctx.save();
+          ctx.globalAlpha = freezeAlpha;
+          ctx.strokeStyle = palette.accent;
+          ctx.lineWidth = 1.45;
+          ctx.beginPath();
+          ctx.arc(triadPt.x, triadPt.y, baseR, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.globalAlpha = freezeAlpha * 0.6;
+          ctx.lineWidth = 0.85;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.arc(triadPt.x, triadPt.y, baseR * 1.48, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          const pulseTrig = Math.max(
+            smoothstep(0.18, 0.24, auditP) * (1 - smoothstep(0.24, 0.36, auditP)),
+            reConsensusFlare,
+          );
+          if (pulseTrig > 0.02) {
+            ctx.globalAlpha = sceneAlpha * pulseTrig * 0.82;
+            ctx.strokeStyle = palette.accent;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(
+              triadPt.x,
+              triadPt.y,
+              baseR * (1.2 + (1 - pulseTrig) * 2.6),
+              0,
+              Math.PI * 2,
+            );
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        ctx.save();
+        ctx.font = isNarrow
+          ? '600 8px "JetBrains Mono", ui-monospace, monospace'
+          : '600 9.5px "JetBrains Mono", ui-monospace, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = specFreezeP > 0.5 ? palette.accent : palette.textMuted;
+        const triadLbl = specFreezeP > 0.5 ? dict.specFreezeTag : dict.local;
+        const clampedTriadX = isNarrow ? Math.max(66, triadPt.x) : triadPt.x;
+        ctx.fillText(triadLbl, clampedTriadX, triadPt.y + 68 * retreatCam.scale);
+        ctx.restore();
+      }
+
+      orbitSpecs.forEach((orb, idx) => {
+        const pt = nodeScreens[idx];
+        if (!pt) return;
+        const glyphR = Math.max(5.5, 8.2 * retreatCam.scale);
+        drawHeterogeneousAgentGlyph(
+          ctx,
+          pt,
+          orb.kind,
+          glyphR,
+          palette.strokePrimary,
+          palette.accent,
+          palette.surfaceFill,
+        );
+
+        const labelText = isNarrow ? dict.triadNodesShort[idx] : dict.triadNodes[idx];
+        ctx.save();
+        ctx.font = isNarrow
+          ? '600 7.5px "JetBrains Mono", ui-monospace, monospace'
+          : '600 8.5px "JetBrains Mono", ui-monospace, monospace';
+        ctx.textAlign = orb.labelAlign;
+        ctx.fillStyle = idx === 0 && specFreezeP > 0.45 ? palette.accent : palette.textMuted;
+        const lx = clamp(
+          pt.x + orb.labelOff[0] * retreatCam.scale,
+          isNarrow ? 26 : 48,
+          w - 26,
+        );
+        const ly = pt.y + orb.labelOff[1] * retreatCam.scale;
+        ctx.fillText(labelText, lx, ly);
+        ctx.restore();
+      });
+
+      // 2. MULTI-LANE JOB STREAMS: Triad -> submit_guard -> 5-Step Audit Corridor
+      const laneYs = [-42, -21, 0, 21, 42];
+      laneYs.forEach((ly, li) => {
+        const isHeroLane = li === 2;
+        const p0: Vec3 = [TRIAD_POS[0] + 46, ly * 0.36, 14];
+        const p1: Vec3 = [GUARD_X - 4, ly * 0.96, 26 + (li - 2) * 4];
+        const p2: Vec3 = [GATE_XS[1], ly * 0.96, 20 - (li - 2) * 3];
+        const p3: Vec3 = [GATE_XS[4], ly * 0.88, 14];
+
+        const arcColor =
+          isHeroLane && defectActive
+            ? palette.danger
+            : isHeroLane && verifiedP > 0.2
+              ? palette.accent
+              : specFreezeP > 0.45 && Math.abs(li - 2) <= 1
+                ? palette.accentSoft
+                : gridStroke;
+
+        drawCubicBezier3D(
+          ctx,
+          retreatCam,
+          p0,
+          p1,
+          p2,
+          p3,
+          28,
+          arcColor,
+          isHeroLane ? 1.35 : 0.85,
+        );
+
+        if (laserIgnite > 0.08 && specFreezeP > 0.15) {
+          const pktT = (timeSec * (0.34 + li * 0.035) + li * 0.19) % 1;
+          const cappedT = isHeroLane && defectActive ? Math.min(pktT, 0.78) : pktT;
+          const pktPos = evalCubicBezier3D(p0, p1, p2, p3, cappedT);
+          const pktPt = project3D(pktPos, retreatCam);
+          if (pktPt) {
+            ctx.save();
+            ctx.globalAlpha = sceneAlpha * laserIgnite * clamp(specFreezeP * 1.4, 0, 1);
+            ctx.fillStyle = isHeroLane
+              ? defectActive
+                ? palette.danger
+                : palette.accent
+              : li % 2 === 0
+                ? palette.accent
+                : palette.textPrimary;
+            ctx.beginPath();
+            ctx.arc(pktPt.x, pktPt.y, isHeroLane ? 2.9 : 1.9, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+      });
+
+      // 3. PRE-FLIGHT GUARDRAIL: submit_guard
+      {
+        const gTopA: Vec3 = [GUARD_X, -58, 64];
+        const gTopB: Vec3 = [GUARD_X, 58, 64];
+        const gBotA: Vec3 = [GUARD_X, -58, -28];
+        const gBotB: Vec3 = [GUARD_X, 58, -28];
+
+        const guardLit = guardPassP > 0.15 && laserIgnite > 0.08;
+        const guardStroke = guardLit ? palette.accent : frameStroke;
+
+        ctx.save();
+        ctx.globalAlpha = sceneAlpha * (guardLit ? 0.22 : 0.08);
+        drawPolyline3D(
+          ctx,
+          retreatCam,
+          [gTopA, gTopB, gBotB, gBotA],
+          guardStroke,
+          0.7,
+          true,
+          guardLit ? palette.accentSoft : gateBaseFill,
+        );
+        ctx.restore();
+
+        drawLine3D(ctx, retreatCam, gTopA, gBotA, guardStroke, 1.05, [4, 3]);
+        drawLine3D(ctx, retreatCam, gTopB, gBotB, guardStroke, 1.05, [4, 3]);
+        if (laserIgnite > 0.05) {
+          ctx.save();
+          ctx.globalAlpha = sceneAlpha * laserIgnite * (guardLit ? 0.92 : 0.45);
+          drawLine3D(
+            ctx,
+            retreatCam,
+            [GUARD_X, 0, 64],
+            [GUARD_X, 0, -28],
+            palette.accent,
+            guardLit ? 1.35 : 0.85,
+          );
+          ctx.restore();
+        }
+
+        const gLbl = project3D([GUARD_X, 58, -28], retreatCam);
+        if (gLbl) {
+          ctx.save();
+          ctx.font = isNarrow
+            ? '600 7.5px "JetBrains Mono", ui-monospace, monospace'
+            : '600 8.8px "JetBrains Mono", ui-monospace, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = guardLit ? palette.accent : palette.textMuted;
+          ctx.fillText(dict.guardLabel, gLbl.x, gLbl.y + (isNarrow ? 12 : 16) * retreatCam.scale);
+          ctx.restore();
+        }
+      }
+
+      // 4. DENSE 7-STRAND [5/5 VERIFIED] BUS: 05 ARCHIVE -> Right Compute CPU Gold Fingers
+      const cpuLeftEdgeX = CPU_WORLD_POS[0] - CPU_WORLD_SIZE[0] * 0.5 + 0.5;
+      const cpuHalfH = CPU_WORLD_SIZE[1] * 0.5;
+      const busZPad = CPU_WORLD_POS[2] + 0.8;
+      const busCount = 7;
+
+      for (let bi = 0; bi < busCount; bi += 1) {
+        const f = (bi / (busCount - 1)) * 2 - 1;
+        const yPad = f * cpuHalfH * 0.68;
+        const yGate = f * 44;
+        const zGate = 14 + (1 - Math.abs(f)) * 7;
+        const midX1 = lerp(GATE_XS[4], cpuLeftEdgeX, 0.34);
+        const midX2 = lerp(GATE_XS[4], cpuLeftEdgeX, 0.66);
+
+        const pts: Vec3[] = [
+          [GATE_XS[4], yGate, zGate],
+          [midX1, yGate, lerp(zGate, busZPad, 0.45)],
+          [midX2, yPad, lerp(zGate, busZPad, 0.85)],
+          [cpuLeftEdgeX, yPad, busZPad],
+        ];
+
+        const isCenterBundle = Math.abs(f) <= 0.35;
+        const busLit = verifiedP > 0.08;
+        const stroke = busLit
+          ? isCenterBundle
+            ? palette.accent
+            : palette.strokes.busOuterLit
+          : gridStroke;
+
+        ctx.save();
+        ctx.globalAlpha = sceneAlpha * (busLit ? lerp(0.45, 0.96, verifiedP) : 0.72);
+        drawPolyline3D(
+          ctx,
+          retreatCam,
+          pts,
+          stroke,
+          busLit ? (isCenterBundle ? 1.55 : 1.05) : 0.78,
+        );
+        ctx.restore();
+
+        if (verifiedP > 0.12) {
+          const speed = 0.78 + (bi % 3) * 0.14;
+          const u = (timeSec * speed + bi * 0.17) % 1;
+          const segF = u * 3;
+          const segIdx = Math.min(2, Math.floor(segF));
+          const loc = segF - segIdx;
+          const pA = pts[segIdx];
+          const pB = pts[segIdx + 1];
+          const pktPt = project3D(
+            [lerp(pA[0], pB[0], loc), lerp(pA[1], pB[1], loc), lerp(pA[2], pB[2], loc)],
+            retreatCam,
+          );
+          if (pktPt) {
+            ctx.save();
+            ctx.globalAlpha = sceneAlpha * verifiedP;
+            ctx.fillStyle = palette.accent;
+            ctx.beginPath();
+            ctx.arc(pktPt.x, pktPt.y, isCenterBundle ? 2.5 : 1.85, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+      }
+
+      // 5. CENTER: 5-STEP PERIODIC PHYSICS AUDIT CORRIDOR (01 SPEC -> 05 ARCHIVE)
+      GATE_XS.forEach((gx, gi) => {
+        const isGeomGate = gi === 2;
+        const isPhysGate = gi === 3;
+        const gateAlertHard = isPhysGate && defectActive;
+        const gateAlertWarn = isGeomGate && defectActive;
+        const gatePassP = smoothstep(0.62 + gi * 0.042, 0.71 + gi * 0.042, auditP);
+        const gatePass = gatePassP > 0.25;
+
+        const gateStroke = gateAlertHard
+          ? palette.danger
+          : gateAlertWarn
+            ? palette.strokes.gateAlertWarn
+            : gatePass
+              ? palette.accent
+              : frameStroke;
+
+        const gateFill = gateAlertHard
+          ? palette.fills.gateAlertHard
+          : gateAlertWarn
+            ? palette.fills.gateAlertWarn
+            : gatePass
+              ? palette.fills.gatePass
+              : gateBaseFill;
+
+        const corners: [Vec3, Vec3, Vec3, Vec3] = [
+          [gx, -62, 60],
+          [gx, 62, 60],
+          [gx, 62, -26],
+          [gx, -62, -26],
+        ];
+        const laserT = (timeSec * 0.64 + gi * 0.21) % 1;
+
+        drawTiltedPlane3D(ctx, retreatCam, corners, {
+          stroke: gateStroke,
+          fill: gateFill,
+          gridCols: 4,
+          gridRows: 4,
+          gridStroke: gateAlertHard || gateAlertWarn ? palette.dangerSoft : gridStroke,
+          lineWidth: gateAlertHard || gatePass ? 1.3 : 0.98,
+          laserT,
+          laserColor: gateAlertHard || gateAlertWarn ? palette.danger : palette.accent,
+          laserAlpha: laserIgnite,
+          laserSpan: laserIgnite,
+        });
+
+        const isElevated = gi % 2 === 1;
+        const hdrZ = isElevated ? 89 : 73;
+        drawLine3D(
+          ctx,
+          retreatCam,
+          [gx, 0, 60],
+          [gx, 0, hdrZ - 4],
+          gateAlertHard ? palette.dangerSoft : gatePass ? palette.accentSoft : gridStroke,
+          0.7,
+        );
+
+        const hdr = project3D([gx, 0, hdrZ], retreatCam);
+        if (hdr) {
+          ctx.save();
+          ctx.font = isNarrow
+            ? '600 7.2px "JetBrains Mono", ui-monospace, monospace'
+            : '600 8.6px "JetBrains Mono", ui-monospace, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle =
+            gateAlertHard || gateAlertWarn
+              ? palette.danger
+              : gatePass
+                ? palette.accent
+                : palette.textMuted;
+          ctx.fillText(dict.gates[gi], hdr.x, hdr.y);
+          ctx.restore();
+        }
+      });
+
+      // 6. HIGH-IMPACT INTERCEPTION + PARABOLIC RETURN + [5/5 VERIFIED]
+      const impactWorld: Vec3 = [GATE_XS[3], 0, 18];
+      const impactPt = project3D(impactWorld, retreatCam);
+
+      if (impactPt && defectActive && laserIgnite > 0.22 && !suppressTransients) {
+        const burstAlpha = sceneAlpha * laserIgnite * defectEnv;
+        ctx.save();
+        ctx.globalAlpha = burstAlpha;
+        const burstLoop = (timeSec * 0.88) % 1;
+        for (let r = 0; r < 3; r += 1) {
+          const rp = (burstLoop + r * 0.33) % 1;
+          ctx.save();
+          ctx.strokeStyle = palette.danger;
+          ctx.globalAlpha = burstAlpha * (1 - rp) * 0.78;
+          ctx.lineWidth = 1.45 - rp * 0.6;
+          ctx.beginPath();
+          ctx.arc(impactPt.x, impactPt.y, (10 + rp * 42) * retreatCam.scale, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        const fragGeom: Vec3 = [GATE_XS[2] - 8, -32, 46];
+        const fragPhys: Vec3 = [GATE_XS[3] + 22, 34, -8];
+        const pGeom = project3D(fragGeom, retreatCam);
+        const pPhys = project3D(fragPhys, retreatCam);
+        if (pGeom) {
+          drawLine3D(ctx, retreatCam, [GATE_XS[2], 0, 16], fragGeom, palette.danger, 0.9, [3, 3]);
+          ctx.fillStyle = palette.danger;
+          ctx.beginPath();
+          ctx.arc(pGeom.x, pGeom.y, 2.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (pPhys) {
+          drawLine3D(ctx, retreatCam, impactWorld, fragPhys, palette.danger, 0.9, [3, 3]);
+          ctx.fillStyle = palette.danger;
+          ctx.beginPath();
+          ctx.arc(pPhys.x, pPhys.y, 2.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        drawLockBracket3D(
+          ctx,
+          impactPt,
+          (16 + Math.sin(timeSec * 7.5) * 2.1) * retreatCam.scale,
+          palette.danger,
+          1.5,
+          true,
+        );
+
+        const defectFoot = project3D([GATE_XS[3], 62, -26], retreatCam);
+        if (defectFoot) {
+          const tagY = defectFoot.y + (isNarrow ? 15 : 19) * retreatCam.scale;
+          const tagX = clamp(defectFoot.x, isNarrow ? 104 : 175, w - (isNarrow ? 104 : 175));
+          ctx.save();
+          ctx.strokeStyle = palette.dangerSoft;
+          ctx.lineWidth = 0.85;
+          ctx.beginPath();
+          ctx.moveTo(defectFoot.x, defectFoot.y + 2);
+          ctx.lineTo(defectFoot.x, tagY - 9);
+          ctx.stroke();
+
+          ctx.font = isNarrow
+            ? '600 7.5px "JetBrains Mono", ui-monospace, monospace'
+            : '600 9px "JetBrains Mono", ui-monospace, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = palette.danger;
+          ctx.fillText(isNarrow ? dict.defectTagShort : dict.defectTag, tagX, tagY);
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
+      if (returnLoopP > 0.01 && verifiedP < 0.85) {
+        const loopAlpha = sceneAlpha * (1 - verifiedP * 0.72);
+        const rp0: Vec3 = [GATE_XS[3], 0, 20];
+        const rp1: Vec3 = [-10, -18, 164];
+        const rp2: Vec3 = [-156, -14, 168];
+        const rp3: Vec3 = [TRIAD_POS[0], 0, 20];
+
+        ctx.save();
+        ctx.globalAlpha = loopAlpha * 0.94;
+        drawCubicBezier3D(ctx, retreatCam, rp0, rp1, rp2, rp3, 38, palette.danger, 1.38, [5, 4]);
+
+        const backPos = evalCubicBezier3D(rp0, rp1, rp2, rp3, clamp(returnLoopP, 0, 1));
+        const backPt = project3D(backPos, retreatCam);
+        if (backPt) {
+          ctx.fillStyle = returnLoopP > 0.76 ? palette.accent : palette.danger;
+          ctx.beginPath();
+          ctx.arc(backPt.x, backPt.y, 4.1, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = palette.textPrimary;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(backPt.x, backPt.y, 7.4, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      const exitWorld: Vec3 = [GATE_XS[4], 0, 18];
+      const exitPt = project3D(exitWorld, retreatCam);
+      if (exitPt && verifiedP > 0.08) {
+        ctx.save();
+        const vRing = (timeSec * 0.76) % 1;
+        ctx.strokeStyle = palette.accent;
+        ctx.globalAlpha = sceneAlpha * verifiedP * (1 - vRing) * 0.78;
+        ctx.lineWidth = 1.65;
+        ctx.beginPath();
+        ctx.arc(exitPt.x, exitPt.y, (10 + vRing * 36) * retreatCam.scale, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.globalAlpha = sceneAlpha * verifiedP;
+        drawLockBracket3D(ctx, exitPt, 13.5 * retreatCam.scale, palette.accent, 1.5, false);
+
+        const verFoot = project3D([GATE_XS[4], 62, -26], retreatCam);
+        if (verFoot) {
+          const vTagY = verFoot.y + (isNarrow ? 15 : 19) * retreatCam.scale;
+          ctx.strokeStyle = palette.accentSoft;
+          ctx.lineWidth = 0.85;
+          ctx.beginPath();
+          ctx.moveTo(verFoot.x, verFoot.y + 2);
+          ctx.lineTo(verFoot.x, vTagY - 9);
+          ctx.stroke();
+
+          ctx.font = isNarrow
+            ? '600 8px "JetBrains Mono", ui-monospace, monospace'
+            : '600 9.5px "JetBrains Mono", ui-monospace, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = palette.accent;
+          ctx.fillText(dict.verifiedTag, verFoot.x, vTagY);
+        }
+        ctx.restore();
+      }
+
+      // 7. CROSS-ENGINE ARBITRATION FALLBACK BYPASS
+      if (arbitrationP > 0.05) {
+        const a0: Vec3 = [GATE_XS[3], -14, 60];
+        const a1: Vec3 = [GATE_XS[4] - 2, -20, 118];
+        const a2: Vec3 = [118, -22, 108];
+        const a3: Vec3 = [cpuLeftEdgeX + 8, -28, 22];
+
+        ctx.save();
+        ctx.globalAlpha = sceneAlpha * arbitrationP * (palette.isDark ? 0.56 : 0.68);
+        drawCubicBezier3D(ctx, retreatCam, a0, a1, a2, a3, 28, palette.accent, 0.9, [3, 5]);
+
+        const crestPos = evalCubicBezier3D(a0, a1, a2, a3, 0.52);
+        const crestPt = project3D(crestPos, retreatCam);
+        if (crestPt && !isNarrow) {
+          ctx.globalAlpha = sceneAlpha * arbitrationP * (palette.isDark ? 0.84 : 0.92);
+          ctx.fillStyle = palette.accent;
+          ctx.beginPath();
+          ctx.arc(crestPt.x, crestPt.y, 2.0, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.font = '600 8.2px "JetBrains Mono", ui-monospace, monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = palette.textMuted;
+          ctx.fillText(dict.arbitrationTag, crestPt.x, crestPt.y - 10);
+        }
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    // 8. RIGHT: ULTRA-PRECISION 3D COMPUTE CPU CORE (owned here until outgoingProgress > 0!)
+    if (!isOutHandoff && frameReveal > 0.008) {
+      ctx.save();
+      ctx.globalAlpha = frameReveal;
+
+      if (cpuHandoff.screenAnchor && cpuWaveP > 0.05) {
+        ctx.save();
+        const glowR = 115 * stageScale;
+        const grd = ctx.createRadialGradient(
+          cpuHandoff.screenAnchor.x,
+          cpuHandoff.screenAnchor.y,
+          6,
+          cpuHandoff.screenAnchor.x,
+          cpuHandoff.screenAnchor.y,
+          glowR,
+        );
+        grd.addColorStop(0, palette.accentGlow);
+        grd.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = frameReveal * cpuWaveP;
+        ctx.fillStyle = grd;
+        ctx.fillRect(
+          cpuHandoff.screenAnchor.x - glowR,
+          cpuHandoff.screenAnchor.y - glowR,
+          glowR * 2,
+          glowR * 2,
+        );
+        ctx.restore();
+      }
+
+      drawFlagshipCpu3D(ctx, baseCam, CPU_WORLD_POS, CPU_WORLD_SIZE, palette, {
+        waveP: cpuWaveP,
+        pulseStrength: cpuPulse,
+        timeSec,
+        detailLevel: 'hero',
+        showLeftBusPads: true,
+      });
+
+      const cpuLabelFade = 1 - smoothstep(0.9872, 1.0, s);
+      if (cpuLabelFade > 0.01) {
+        const lblPt = project3D(
+          [CPU_WORLD_POS[0], CPU_WORLD_POS[1] + CPU_WORLD_SIZE[1] * 0.56, -12],
+          baseCam,
+        );
+        if (lblPt) {
+          ctx.save();
+          ctx.globalAlpha = frameReveal * cpuLabelFade;
+          ctx.font = isNarrow
+            ? '600 8px "JetBrains Mono", ui-monospace, monospace'
+            : '600 9.5px "JetBrains Mono", ui-monospace, monospace';
+          ctx.fillStyle = cpuWaveP > 0.45 ? palette.accent : palette.textMuted;
+          if (isNarrow) {
+            const rx = Math.min(w - 14, lblPt.x + 28);
+            ctx.textAlign = 'right';
+            ctx.fillText('COMPUTE CORE', rx, lblPt.y + 15 * stageScale);
+            ctx.fillText('HPC / SLURM EXECUTION', rx, lblPt.y + 15 * stageScale + 11);
+          } else {
+            ctx.textAlign = 'center';
+            ctx.fillText(dict.hpc, lblPt.x, lblPt.y + 18 * stageScale);
+          }
+          ctx.restore();
+        }
+      }
+
+      ctx.restore();
+    }
+  },
+
+  updateHud(frameState: RelayFrameState, hud: RelayHudBindings, force: boolean): void {
+    const { scene, lang, palette } = frameState;
+    const s = computeLocalCursor(scene);
+
+    const agIn = smoothstep(-0.2821, -0.0513, s);
+    const agOut = smoothstep(0.9487, 1.1282, s);
+    const agAlpha =
+      scene.preEntryProgress > 0 || scene.incomingProgress > 0 ? agIn * (1 - agOut) : 0;
+
+    setLayerVisual(
+      hud.agentHud,
+      agAlpha,
+      (1 - agIn) * 20 - agOut * 20,
+      (1 - agIn) * 5 + agOut * 5,
+    );
+    setLayerVisual(hud.agentTelemetry, agAlpha, (1 - agIn) * 10, 0);
+
+    if (agAlpha > 0.01) {
+      const stepIdx =
+        s < 0.0769 ? 0 : s < 0.2308 ? 1 : s < 0.3590 ? 2 : s < 0.7436 ? 3 : 4;
+      const isInterceptFlash = s >= 0.2308 && s <= 0.5641 && stepIdx === 3;
+      const nextKey = `${stepIdx}|${isInterceptFlash ? 1 : 0}|${lang}|${palette.isDark ? 1 : 0}`;
+
+      if (force || nextKey !== lastTelemetryKey) {
+        lastTelemetryKey = nextKey;
+        const agDict = getDictionary(lang).order.agentStage;
+        const accentColor = isInterceptFlash ? palette.danger : 'var(--accent)';
+
+        for (let i = 0; i < 5; i += 1) {
+          const itemEl = hud.telemetryItems[i];
+          if (!itemEl) continue;
+          if (i === stepIdx) {
+            itemEl.style.color = accentColor;
+            itemEl.style.opacity = '1';
+          } else if (i < stepIdx) {
+            itemEl.style.color = 'var(--text-secondary)';
+            itemEl.style.opacity = '0.78';
+          } else {
+            itemEl.style.color = 'var(--text-tertiary)';
+            itemEl.style.opacity = '0.46';
+          }
+        }
+
+        if (hud.telemetryStatus) {
+          hud.telemetryStatus.textContent = agDict.telemetryStatuses[stepIdx];
+          hud.telemetryStatus.style.color =
+            stepIdx === 4 || isInterceptFlash ? accentColor : 'var(--text-secondary)';
+        }
+        if (hud.telemetryDot) {
+          hud.telemetryDot.style.backgroundColor = accentColor;
+        }
+      }
+    }
+  },
+};

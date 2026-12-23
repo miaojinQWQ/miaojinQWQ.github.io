@@ -1,0 +1,27 @@
+---
+import { ENABLE_AETHER_MODE } from '../config/features';
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="refresh" content="0;url=/" />
+    <link rel="canonical" href="/" />
+    <title>邓成淦 | Chenggan Deng</title>
+    <script is:inline define:vars={{ enableAether: ENABLE_AETHER_MODE }}>
+      (() => {
+        const params = new URLSearchParams(window.location.search);
+        if (!enableAether) params.delete('mode');
+        const qs = params.toString();
+        const hash = window.location.hash || '';
+        window.location.replace('/' + (qs ? '?' + qs : '') + hash);
+      })();
+    </script>
+  </head>
+  <body style="margin:0;background:#000;color:#8E8E93;font-family:ui-monospace,monospace;display:grid;place-items:center;min-height:100svh;">
+    <p style="font-size:12px;letter-spacing:0.08em;">
+      Redirecting to <a href="/" style="color:#38BDF8;text-decoration:underline;">/</a>…
+    </p>
+  </body>
+</html>

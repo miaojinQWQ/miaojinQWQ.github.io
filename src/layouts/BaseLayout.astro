@@ -1,0 +1,166 @@
+---
+import { getCollection } from 'astro:content';
+import '../styles/global.css';
+import MinimalTopNav from '../components/MinimalTopNav';
+import CommandPalette from '../components/CommandPalette';
+import { ENABLE_AETHER_MODE } from '../config/features';
+import { loadPersona, resolveOrderContacts } from '../lib/context';
+
+interface Props {
+  title?: string;
+  description?: string;
+  showControlBar?: boolean;
+  pageType?: 'home' | '404' | 'notes' | 'project' | 'other';
+}
+
+const {
+  title = '邓成淦 | Chenggan Deng',
+  description = '邓成淦（Chenggan Deng）— 华南农业大学材料科学与工程本科在读。聚焦电化学储能体系与第一性原理计算（ORCA / CP2K）、对抗式多智能体超算自动化流水线与计算机硬件工程。',
+  showControlBar = true,
+  pageType = 'home',
+} = Astro.props;
+
+const orderContacts = resolveOrderContacts(loadPersona());
+const visibleNotes = (await getCollection('notes')).filter(
+  (entry) => import.meta.env.DEV || !entry.data.draft,
+);
+const showNotesLink = visibleNotes.length > 0;
+const currentPath = Astro.url.pathname;
+const canonicalUrl = Astro.site ? new URL(currentPath, Astro.site).toString() : undefined;
+---
+
+<!doctype html>
+<html
+  lang="zh-CN"
+  data-mode="order"
+  data-theme="light"
+  data-theme-pref="system"
+  data-lang="zh"
+  data-page={pageType}
+>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#FAF9F5" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{title}</title>
+    <script is:inline define:vars={{ enableAether: ENABLE_AETHER_MODE, pageType }}>
+      (() => {
+        const root = document.documentElement;
+        const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
+        const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+        const params = new URLSearchParams(window.location.search);
+
+        const safeGet = (k) => {
+          try {
+            return window.localStorage.getItem(k);
+          } catch {
+            return null;
+          }
+        };
+        const safeSet = (k, v) => {
+          try {
+            window.localStorage.setItem(k, v);
+          } catch {
+            // ignore
+          }
+        };
+
+        let mode = 'order';
+        if (enableAether) {
+          const urlMode = params.get('mode');
+          const validUrlMode = urlMode === 'order' || urlMode === 'aether' ? urlMode : null;
+          if (validUrlMode) safeSet('pt:mode', validUrlMode);
+          const storedMode = safeGet('pt:mode');
+          mode =
+            validUrlMode ??
+            (storedMode === 'order' || storedMode === 'aether' ? storedMode : 'order');
+        } else {
+          // Force-lock ORDER mode and overwrite any stale AETHER localStorage cache
+          mode = 'order';
+          safeSet('pt:mode', 'order');
+        }
+
+        const urlTheme = params.get('theme');
+        const validUrlTheme = urlTheme === 'light' || urlTheme === 'dark' ? urlTheme : null;
+        const storedTheme = safeGet('pt:theme');
+        const themePref =
+          validUrlTheme ??
+          (storedTheme === 'light' || storedTheme === 'dark' ? storedTheme : 'system');
+        const systemDark =
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const resolvedTheme = themePref === 'system' ? (systemDark ? 'dark' : 'light') : themePref;
+
+        const urlLang = params.get('lang');
+        const validUrlLang = urlLang === 'zh' || urlLang === 'en' ? urlLang : null;
+        if (validUrlLang) safeSet('pt:lang', validUrlLang);
+        const storedLang = safeGet('pt:lang');
+        const lang = validUrlLang ?? (storedLang === 'zh' || storedLang === 'en' ? storedLang : 'zh');
+
+        root.dataset.mode = mode;
+        root.dataset.theme = resolvedTheme;
+        root.dataset.themePref = themePref;
+        root.dataset.lang = lang;
+        root.lang = lang === 'en' ? 'en' : 'zh-CN';
+
+        if (colorSchemeMeta) {
+          colorSchemeMeta.setAttribute(
+            'content',
+            mode === 'aether' ? 'dark' : themePref === 'system' ? 'light dark' : themePref,
+          );
+        }
+
+        if (themeColorMeta) {
+          themeColorMeta.setAttribute(
+            'content',
+            mode === 'aether' ? '#060919' : resolvedTheme === 'dark' ? '#000000' : '#FAF9F5',
+          );
+        }
+
+        if (pageType === 'home') {
+          document.title = lang === 'en' ? 'Chenggan Deng | 邓成淦' : '邓成淦 | Chenggan Deng';
+        } else if (pageType === '404') {
+          document.title =
+            lang === 'en' ? '404 · Chenggan Deng | 邓成淦' : '404 · 邓成淦 | Chenggan Deng';
+        }
+      })();
+    </script>
+    <meta name="description" content={description} />
+    <meta name="author" content="Chenggan Deng (邓成淦)" />
+    {canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="邓成淦 | Chenggan Deng" />
+    {canonicalUrl && <meta property="og:url" content={canonicalUrl} />}
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    {showControlBar && (
+      <MinimalTopNav
+        client:load
+        contacts={orderContacts}
+        showNotesLink={showNotesLink}
+        currentPath={currentPath}
+      />
+    )}
+    <CommandPalette
+      client:load
+      contacts={orderContacts}
+      showNotesLink={showNotesLink}
+    />
+    <slot />
+  </body>
+</html>
