@@ -315,6 +315,23 @@ export const coinCellDftScene: RelayScenePlugin = {
   rulerIndex: 1,
   rulerHandoff: (_scene, prevScene) => Boolean(prevScene && prevScene.localProgress >= 0.92),
   defaultJumpProgress: 0.28,
+  pacing: {
+    // Spaced by how much the picture changes: busy moments get more distance, still ones less
+    knots: [
+      [0, 0], [82, 0.045], [192, 0.092], [302, 0.151], [412, 0.28], [474, 0.378], [537, 0.404],
+      [600, 0.415], [662, 0.423], [724, 0.432], [787, 0.448], [850, 0.466], [912, 0.485],
+      [988, 0.5], [1064, 0.513], [1140, 0.528], [1216, 0.556], [1292, 0.68], [1372, 0.795],
+      [1452, 0.828], [1532, 0.916], [1612, 0.954], [1648, 1],
+    ],
+    beats: [
+      // Battery fully exploded, all five leaders out
+      { from: 400, to: 424, enter: { sec: 1.3, feel: 'settle' } },
+      // Inside the cathode: molecules appear on the lattice
+      { from: 900, to: 924, enter: { sec: 1.5, feel: 'dive' } },
+      // Capability matrix over the molecules
+      { from: 1280, to: 1304, enter: { sec: 1.1, feel: 'settle' } },
+    ],
+  },
 
   dispose(): void {
     cachedDftScrimKey = '';

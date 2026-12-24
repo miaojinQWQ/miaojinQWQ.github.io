@@ -1,20 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ADAPTIVE_DELTA_HIGH_PX,
-  ADAPTIVE_DELTA_LOW_PX,
-  COARSE_SCROLL_LAMBDA_MAX,
-  COARSE_SCROLL_LAMBDA_MIN,
-  DEFAULT_SCROLL_LAMBDA,
-  DESKTOP_SCROLL_LAMBDA_MAX,
-  DESKTOP_SCROLL_LAMBDA_MIN,
   MAX_CANVAS_PIXELS,
-  MAX_DELTA_TIME_SEC,
-  RelayDampingController,
-  computeAdaptiveScrollLambda,
   computeBudgetedDpr,
   resolveTopNavActiveSectionId,
-  stepExponentialDamping,
 } from '../src/engine/core/RelayDirector';
+import {
+  MAX_DELTA_TIME_SEC,
+  StageMotion,
+  stepExponentialDamping,
+} from '../src/engine/core/scroll-feel';
+import { getPacingDistancePx } from '../src/engine/core/scroll-pacing';
 import { computeActiveHoldTextEnvelope } from '../src/engine/core/hud-utils';
 import { createThemePalette } from '../src/engine/core/theme';
 import {
@@ -39,13 +34,13 @@ const VH = 900;
 
 /**
  * Mirrors the exact real DOM layout of the 5 production `[data-relay-scene]` tracks
- * inside the V2.2 unified 00-03 sticky stage on a 1440x900 desktop viewport.
+ * inside the unified 00-03 sticky stage on a desktop viewport (heights come from `pacing`).
  */
 function createCanonicalRects(vh = VH): MeasuredTrackRect[] {
-  const heroH = 420; // clamp(420px, 46svh, 500px) -> 420px @ 900p
-  const dftH = 2200; // clamp(2200px, 240svh, 2500px) -> 2200px @ 900p
-  const agentH = 1500; // clamp(1500px, 162svh, 1700px) -> 1500px @ 900p
-  const hwH = vh + 1550; // calc(100svh + clamp(1550px, 170svh, 1800px)) -> 2450px @ 900p
+  const [heroH, dftH, agentH, hwTravel] = RELAY_SCENE_REGISTRY.slice(0, 4).map((scene) =>
+    getPacingDistancePx(scene.pacing!),
+  );
+  const hwH = vh + hwTravel;
   const profileH = 1200;
 
   let y = 0;
@@ -277,8 +272,7 @@ describe('RelayTimeline — DOM-driven scroll mapping', () => {
     const stretchedTimeline = new RelayTimeline(RELAY_SCENE_REGISTRY);
     stretchedTimeline.setMeasuredRects(stretchedRects, VH);
 
-    const hwMetric = stretchedTimeline.getTrackMetric('pc-assembly')!;
-    const hwMidY = (hwMetric.startY + hwMetric.endY) * 0.5;
+    const hwMidY = stretchedTimeline.getSceneJumpY('pc-assembly', 0.5)!;
     const hwMidSnap = stretchedTimeline.evaluate(hwMidY);
     expect(hwMidSnap.activeSceneId).toBe('pc-assembly');
     expect(hwMidSnap.byId['pc-assembly'].localProgress).toBeCloseTo(0.5, 6);
@@ -334,7 +328,7 @@ describe('RelayTimeline — DOM-driven scroll mapping', () => {
     expect(hwJumpY).not.toBeNull();
 
     // Jump straight from top (0) -> pc-assembly (~8000px+) via syncImmediate
-    const damping = new RelayDampingController(0);
+    const damping = new StageMotion(0);
     damping.syncImmediate(hwJumpY!, true);
 
     expect(damping.smoothScrollY).toBe(hwJumpY);
@@ -361,8 +355,8 @@ describe('RelayTimeline — DOM-driven scroll mapping', () => {
     expect(backTopSnap.activeSceneId).toBe('hero-orbit');
 
     // Delta-time upper-bound guard: 5.0s tab-switch pause clamps identically to MAX_DELTA_TIME_SEC (50ms)
-    const clampedStep = stepExponentialDamping(0, 1000, DEFAULT_SCROLL_LAMBDA, 5.0);
-    const exactMaxStep = stepExponentialDamping(0, 1000, DEFAULT_SCROLL_LAMBDA, MAX_DELTA_TIME_SEC);
+    const clampedStep = stepExponentialDamping(0, 1000, 12, 5.0);
+    const exactMaxStep = stepExponentialDamping(0, 1000, 12, MAX_DELTA_TIME_SEC);
     expect(clampedStep).toBeCloseTo(exactMaxStep, 10);
     expect(clampedStep).toBeLessThan(1000);
   });
@@ -390,55 +384,6 @@ describe('RelayTimeline — DOM-driven scroll mapping', () => {
       (n): n is number => typeof n === 'number',
     );
     expect(rulerIndices).toEqual([0, 1, 2, 3]);
-  });
-
-  it('rebalances 100px/notch scroll budget (4K shorter, transitions wider) and keeps C¹ smoothstep adaptive damping', () => {
-    const desktop900ActivePx = 420 + 2200 + 1500 + 1550; // 5670px (~56.7 ticks)
-    const desktop1440ActivePx = 500 + 2500 + 1700 + 1800; // 6500px (~65 ticks; V2.1 was ~7704px active / 9144px total!)
-    expect(desktop900ActivePx).toBe(5670);
-    expect(desktop1440ActivePx).toBeLessThan(7000);
-    expect(desktop1440ActivePx).toBeGreaterThan(5500);
-
-    // Hero is compact (~4-5 ticks) while 01->02 and 02->03 pure morph corridors get 3.5-5 ticks each
-    const dftPre02Px = 2200 * 0.16; // 352px (~3.5 ticks)
-    const agentPre03Px = 1500 * 0.24; // 360px (~3.6 ticks) + 03 relay opening (~140px) = ~500px (~5 ticks)
-    expect(dftPre02Px).toBeGreaterThanOrEqual(350);
-    expect(agentPre03Px).toBeGreaterThanOrEqual(350);
-
-    // Exact endpoint bounds for Crisp-Cream smoothstep damping
-    expect(DESKTOP_SCROLL_LAMBDA_MIN).toBe(11.5);
-    expect(DESKTOP_SCROLL_LAMBDA_MAX).toBe(26.0);
-    expect(COARSE_SCROLL_LAMBDA_MIN).toBe(26.0);
-    expect(COARSE_SCROLL_LAMBDA_MAX).toBe(32.0);
-    expect(computeAdaptiveScrollLambda(0, false)).toBe(11.5);
-    expect(computeAdaptiveScrollLambda(ADAPTIVE_DELTA_LOW_PX, false)).toBe(11.5);
-    expect(computeAdaptiveScrollLambda(ADAPTIVE_DELTA_HIGH_PX, false)).toBe(26.0);
-    expect(computeAdaptiveScrollLambda(1200, false)).toBe(26.0);
-    expect(computeAdaptiveScrollLambda(0, true)).toBe(26.0);
-    expect(computeAdaptiveScrollLambda(ADAPTIVE_DELTA_HIGH_PX, true)).toBe(32.0);
-
-    // 1px-stepped sweep proves strict monotonicity & zero discrete threshold jumps
-    for (const isCoarse of [false, true]) {
-      let prev = computeAdaptiveScrollLambda(0, isCoarse);
-      for (let d = 1; d <= 500; d += 1) {
-        const cur = computeAdaptiveScrollLambda(d, isCoarse);
-        expect(cur).toBeGreaterThanOrEqual(prev);
-        expect(cur - prev).toBeLessThan(0.15);
-        prev = cur;
-      }
-    }
-
-    const desktop = new RelayDampingController(0);
-    const touch = new RelayDampingController(0);
-    touch.coarsePointer = true;
-
-    desktop.setTargetScrollY(500);
-    touch.setTargetScrollY(500);
-    desktop.step(0.016);
-    touch.step(0.016);
-
-    expect(touch.smoothScrollY).toBeGreaterThan(desktop.smoothScrollY);
-    expect(touch.smoothScrollY).toBeLessThan(500);
   });
 
   it('produces physically staggered coin-cell disassembly with strict zero Z-interpenetration', () => {
@@ -589,10 +534,9 @@ describe('RelayTimeline — DOM-driven scroll mapping', () => {
     expect(hud.hwHud!.style.visibility).toBe('hidden');
 
     // 2b. Pure Exit -> Morph -> Enter corridor (01 -> 02): ZERO overlapping DOM HUDs!
-    const dftTr = timeline.getTrackMetric('coin-cell-dft')!;
     for (const frac of [0.1, 0.5, 0.9]) {
       const corridorP = (1 - 0.16) + 0.16 * frac;
-      evalAllHudsAtY(dftTr.startY + (dftTr.endY - dftTr.startY) * corridorP);
+      evalAllHudsAtY(timeline.getSceneJumpY('coin-cell-dft', corridorP)!);
       expect(hud.dftMatrix!.style.visibility).toBe('hidden');
       expect(hud.dftMatrix!.style.pointerEvents).toBe('none');
       expect(hud.dftSchematic!.style.visibility).toBe('hidden');
@@ -613,10 +557,9 @@ describe('RelayTimeline — DOM-driven scroll mapping', () => {
     expect(hud.hwHud!.style.visibility).toBe('hidden');
 
     // 3b. Pure Exit -> Morph -> Enter corridor (02 -> 03): ZERO overlapping DOM HUDs!
-    const agentTr = timeline.getTrackMetric('agent-audit')!;
     for (const frac of [0.1, 0.5, 0.9]) {
       const corridorP = (1 - 0.24) + 0.24 * frac;
-      evalAllHudsAtY(agentTr.startY + (agentTr.endY - agentTr.startY) * corridorP);
+      evalAllHudsAtY(timeline.getSceneJumpY('agent-audit', corridorP)!);
       expect(hud.dftMatrix!.style.visibility).toBe('hidden');
       expect(hud.agentHud!.style.visibility).toBe('hidden');
       expect(hud.agentHud!.style.pointerEvents).toBe('none');

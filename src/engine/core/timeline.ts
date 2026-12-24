@@ -1,4 +1,6 @@
 import { clamp, smoothstep } from '../../lib/canvas3d';
+import { createPacingCurve, getPacingDistancePx, type StageBeat } from './scroll-pacing';
+import type { StageGeometry } from './scroll-feel';
 import type {
   ComputedTrackMetrics,
   MeasuredTrackRect,
@@ -85,6 +87,7 @@ export function computeTrackMetrics(
       outGapEndY: endY,
       preEntryFraction: clamp(cfg.preEntryFraction ?? 0, 0, 0.5),
       defaultJumpProgress: clamp(cfg.defaultJumpProgress ?? 0, 0, 1),
+      curve: cfg.pacing ? createPacingCurve(cfg.pacing) : null,
     });
   }
 
@@ -143,7 +146,8 @@ export function evaluateTimelineMetrics(
   for (let i = 0; i < tracks.length; i += 1) {
     const tr = tracks[i];
     const span = Math.max(1, tr.endY - tr.startY);
-    const localProgress = clamp((scrollY - tr.startY) / span, 0, 1);
+    const rawProgress = clamp((scrollY - tr.startY) / span, 0, 1);
+    const localProgress = tr.curve ? tr.curve.toProgress(rawProgress) : rawProgress;
 
     const inGapLen = tr.inGapEndY - tr.inGapStartY;
     const incomingProgress =
@@ -297,6 +301,34 @@ export function evaluateTimelineMetrics(
 }
 
 /**
+ * Resolves every scene's beats to absolute scroll positions, plus where the first section
+ * after the stage begins (the exit-handoff track).
+ */
+export function computeStageGeometry(
+  configs: readonly SceneTrackConfig[],
+  metrics: readonly ComputedTrackMetrics[],
+): StageGeometry {
+  const beats: StageBeat[] = [];
+  let exitY: number | null = null;
+  for (let i = 0; i < metrics.length; i += 1) {
+    const tr = metrics[i];
+    if (tr.trackMode === 'exit-handoff') exitY = tr.top;
+    const pacing = configs.find((cfg) => cfg.id === tr.id)?.pacing;
+    if (!pacing) continue;
+    const scale = (tr.endY - tr.startY) / getPacingDistancePx(pacing);
+    for (const beat of pacing.beats) {
+      beats.push({
+        lo: tr.startY + beat.from * scale,
+        rest: tr.startY + (beat.rest ?? (beat.from + beat.to) * 0.5) * scale,
+        hi: tr.startY + beat.to * scale,
+        enter: beat.enter,
+      });
+    }
+  }
+  return { beats, exitY };
+}
+
+/**
  * DOM-backed & pure-state Timeline Manager.
  * Caches DOM track layout metrics and refreshes them strictly via ResizeObserver
  * or explicit `measureFromDOM()`, preventing per-frame layout reflows in rAF.
@@ -304,6 +336,7 @@ export function evaluateTimelineMetrics(
 export class RelayTimeline {
   private readonly configs: readonly SceneTrackConfig[];
   private metrics: ComputedTrackMetrics[] = [];
+  private stage: StageGeometry = { beats: [], exitY: null };
   private viewportHeight = 1;
   private resizeObserver: ResizeObserver | null = null;
   private observedElements = new Set<Element>();
@@ -318,6 +351,11 @@ export class RelayTimeline {
   public setMeasuredRects(rects: readonly MeasuredTrackRect[], viewportHeight: number): void {
     this.viewportHeight = Math.max(1, viewportHeight);
     this.metrics = computeTrackMetrics(this.configs, rects, this.viewportHeight);
+    this.stage = computeStageGeometry(this.configs, this.metrics);
+  }
+
+  public getStageGeometry(): StageGeometry {
+    return this.stage;
   }
 
   /**
@@ -413,6 +451,7 @@ export class RelayTimeline {
     const tr = this.getTrackMetric(sceneId);
     if (!tr) return null;
     const p = clamp(localProgress ?? tr.defaultJumpProgress, 0, 1);
-    return Math.max(0, tr.startY + (tr.endY - tr.startY) * p);
+    const raw = tr.curve ? tr.curve.toRaw(p) : p;
+    return Math.max(0, tr.startY + (tr.endY - tr.startY) * raw);
   }
 }

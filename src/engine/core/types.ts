@@ -1,5 +1,6 @@
 import type { Camera3D, OrderCanvasPalette, ProjectedPoint, Vec3 } from '../../lib/canvas3d';
 import type { SiteLang } from '../../lib/types';
+import type { PacingCurve, ScenePacing } from './scroll-pacing';
 
 /**
  * Unified pure-black / gallery-ivory live theme palette for the 3D relay engine.
@@ -55,6 +56,8 @@ export interface SceneTrackConfig {
   settleViewportFraction?: number;
   /** Normalized progress within this scene when jumping directly via ruler / nav (default 0) */
   defaultJumpProgress?: number;
+  /** Optional scroll pacing (linear when omitted): how far to scroll per passage, where to linger */
+  pacing?: ScenePacing;
 }
 
 export interface MeasuredTrackRect {
@@ -77,6 +80,8 @@ export interface ComputedTrackMetrics extends MeasuredTrackRect {
   outGapEndY: number;
   preEntryFraction: number;
   defaultJumpProgress: number;
+  /** Pacing curve between raw scroll fraction and localProgress (null = linear) */
+  curve: PacingCurve | null;
 }
 
 export interface SceneTimelineState {

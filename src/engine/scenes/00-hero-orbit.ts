@@ -126,6 +126,18 @@ export const heroOrbitScene: RelayScenePlugin = {
   trackMode: 'viewport',
   rulerIndex: 0,
   defaultJumpProgress: 0,
+  pacing: {
+    // Spaced by how much the picture changes: busy moments get more distance, still ones less
+    knots: [
+      [0, 0], [75, 0.215], [150, 0.391], [225, 0.67], [300, 0.985], [328, 1],
+    ],
+    beats: [
+      // Opening screen
+      { from: 0, to: 10, rest: 0 },
+      // Chapter title over the closed battery
+      { from: 288, to: 312, enter: { sec: 1.0, feel: 'settle' } },
+    ],
+  },
 
   render(ctx: CanvasRenderingContext2D, frameState: RelayFrameState, handoff: HandoffState): void {
     const { w, h, timeSec, px, py, palette, lang, scene } = frameState;

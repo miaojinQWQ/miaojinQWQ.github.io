@@ -94,6 +94,27 @@ export const pcAssemblyScene: RelayScenePlugin = {
   preEntryFraction: 0.24,
   rulerHandoff: (scene) => scene.preEntryProgress >= 0.45 || scene.incomingProgress >= 0.58,
   defaultJumpProgress: 0.17,
+  pacing: {
+    // Spaced by how much the picture changes: busy moments get more distance, still ones less
+    knots: [
+      [0, 0], [62, 0.025], [144, 0.17], [228, 0.239], [312, 0.26], [396, 0.277], [480, 0.302],
+      [564, 0.368], [674, 0.413], [784, 0.452], [894, 0.489], [1004, 0.53], [1088, 0.575],
+      [1172, 0.597], [1256, 0.612], [1340, 0.639], [1424, 0.678], [1519, 0.706], [1614, 0.741],
+      [1709, 0.766], [1804, 0.82], [1944, 1],
+    ],
+    beats: [
+      // All parts laid out, before assembly starts at 0.20
+      { from: 132, to: 156, enter: { sec: 1.7, feel: 'steady' } },
+      // Phase A: CPU seated in its socket
+      { from: 552, to: 576, enter: { sec: 1.2, feel: 'steady' } },
+      // Phase B: SSD and all four DIMMs seated
+      { from: 992, to: 1016, enter: { sec: 1.4, feel: 'steady' } },
+      // Phase C: cooler and graphics card mounted
+      { from: 1412, to: 1436, enter: { sec: 1.3, feel: 'steady' } },
+      // Phase D: machine complete, callouts up
+      { from: 1792, to: 1816, enter: { sec: 1.2, feel: 'settle' } },
+    ],
+  },
 
   getFanDriveRate(scene: SceneTimelineState): number {
     return smoothstep(0.70, 0.78, scene.localProgress);
