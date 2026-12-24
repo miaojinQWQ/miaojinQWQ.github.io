@@ -289,19 +289,20 @@ describe('RelayTimeline — DOM-driven scroll mapping', () => {
     expect(clampedStep).toBeLessThan(1000);
   });
 
-  it('caps backing-store DPR to stay within the 4.2MP pixel budget and keeps declarative rulerIndex order', () => {
+  it('preserves native 4K (2560x1440@1.5) DPR while bounding extreme pixel budgets and declarative rulerIndex order', () => {
+    // 2560x1440 at DPR 1.5 = 3840x2160 native 4K (8.29MP) -> MUST preserve exact 1.5 DPR for crisp lines & text
+    expect(computeBudgetedDpr(2560, 1440, 1.5)).toBe(1.5);
+
     // 2560x1440 at DPR 2 = 14.7MP -> automatically downscales DPR so w*h*dpr^2 <= MAX_CANVAS_PIXELS
-    const dprQhd = computeBudgetedDpr(2560, 1440, 2);
-    expect(2560 * 1440 * dprQhd * dprQhd).toBeLessThanOrEqual(MAX_CANVAS_PIXELS + 1);
-    expect(dprQhd).toBeGreaterThanOrEqual(1);
+    const dprQhd2x = computeBudgetedDpr(2560, 1440, 2);
+    expect(2560 * 1440 * dprQhd2x * dprQhd2x).toBeLessThanOrEqual(MAX_CANVAS_PIXELS + 1);
+    expect(dprQhd2x).toBeGreaterThanOrEqual(1.5);
 
-    // 1440x900 at DPR 2 = 5.18MP -> capped cleanly
-    const dprLaptop = computeBudgetedDpr(1440, 900, 2);
-    expect(1440 * 900 * dprLaptop * dprLaptop).toBeLessThanOrEqual(MAX_CANVAS_PIXELS + 1);
+    // 1440x900 at DPR 2 = 5.18MP -> preserves crisp full 2.0x DPR under 8.5MP budget
+    expect(computeBudgetedDpr(1440, 900, 2)).toBe(2);
 
-    // 390x844 mobile at DPR 3 -> capped to <= 2 (still under 4.2MP)
-    const dprMobile = computeBudgetedDpr(390, 844, 3);
-    expect(dprMobile).toBe(2);
+    // 390x844 mobile at DPR 3 -> capped to 2
+    expect(computeBudgetedDpr(390, 844, 3)).toBe(2);
 
     // Declarative rulerIndex mapping covers stages 0..3 cleanly
     const rulerIndices = RELAY_SCENE_REGISTRY.map((p) => p.rulerIndex).filter(

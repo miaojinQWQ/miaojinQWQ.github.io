@@ -31,6 +31,7 @@ import {
   PCIE_Y1,
   Z_PCB_SEAT,
   addVec3,
+  computeWorkstationCadScale,
   drawAtxMotherboard,
   drawDualTowerCooler,
   drawFlagshipTripleFanGpu,
@@ -91,7 +92,6 @@ export const pcAssemblyScene: RelayScenePlugin = {
     const { w, h, timeSec, fanTime, px, py, palette, lang, scene } = frameState;
 
     const isMobile = w < 640;
-    const isTablet = w >= 640 && w < 1024;
     const cpuHandoff = handoff.cpuCore ?? getFallbackCpuHandoff(w, h, px, py);
 
     const u = computeLocalCursor(scene);
@@ -102,11 +102,7 @@ export const pcAssemblyScene: RelayScenePlugin = {
       1,
     );
 
-    const cadScale = clamp(
-      Math.min(w / (isMobile ? 770 : isTablet ? 760 : 880), h / (isMobile ? 740 : 660)),
-      isMobile ? 0.37 : 0.62,
-      0.94,
-    );
+    const cadScale = computeWorkstationCadScale(w, h);
     const assembledZoom = lerp(
       1.0,
       1.18,
@@ -147,7 +143,9 @@ export const pcAssemblyScene: RelayScenePlugin = {
     const batonGlideP = easeInOutCubic(clamp(relayP / 0.35, 0, 1));
     const partsFlyInP = easeOutCubic(smoothstep(0.35, 0.82, relayP));
     const pullbackP = easeInOutCubic(smoothstep(0.35, 0.82, relayP));
-    const batonHeroScale = Math.min(cpuHandoff.cam.scale * 1.14, isMobile ? 0.92 : 1.72);
+    const batonHeroScale = isMobile
+      ? Math.min(cpuHandoff.cam.scale * 1.14, 0.92)
+      : Math.max(1.72, cpuHandoff.cam.scale * 1.12);
     const currentScale =
       relayP <= 0.35
         ? lerp(cpuHandoff.cam.scale, batonHeroScale, batonGlideP)
@@ -184,7 +182,7 @@ export const pcAssemblyScene: RelayScenePlugin = {
     const kApprox = Math.max(0.42, cam.scale * (cam.fov / cam.camZ));
     const spreadX = clamp((w * (isMobile ? 0.25 : 0.34)) / kApprox, isMobile ? 148 : 220, 420);
     const usableHalfH = Math.max(110, (h - (isMobile ? 280 : 275)) * 0.46);
-    const spreadY = clamp(usableHalfH / kApprox, 155, 228);
+    const spreadY = clamp(usableHalfH / kApprox, 155, w >= 1920 ? 255 : 228);
 
     const quadOff = (uFrac: number, vFrac: number, wDepth: number, edgeMult = 1): Vec3 =>
       camOffsetToWorld(

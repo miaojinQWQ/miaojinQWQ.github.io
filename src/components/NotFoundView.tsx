@@ -8,21 +8,21 @@ export default function NotFoundView() {
   return (
     <main id="main" className="relative isolate flex min-h-svh flex-col items-center justify-center px-6 py-24 text-center">
       <p
-        className="font-mono text-[11px] tracking-[0.2em] uppercase"
+        className="font-mono type-mono-micro tracking-[0.2em] uppercase"
         style={{ color: 'var(--accent)' }}
       >
         404 · NOT FOUND
       </p>
 
       <h1
-        className="mt-5 text-[clamp(2rem,5vw,3.6rem)] font-semibold leading-[1.1] tracking-[-0.035em] text-balance"
+        className="mt-5 text-[clamp(2rem,1.5rem+2vw,4rem)] font-semibold leading-[1.1] tracking-[-0.035em] text-balance"
         style={{ color: 'var(--text-primary)' }}
       >
         {isEn ? 'This page does not exist.' : '未找到该页面。'}
       </h1>
 
       <p
-        className="mt-4 max-w-md text-sm leading-[1.75] sm:text-[15px]"
+        className="mt-4 max-w-lg type-body"
         style={{ color: 'var(--text-secondary)' }}
       >
         {isEn
@@ -32,10 +32,10 @@ export default function NotFoundView() {
 
       <a
         href="/"
-        className="editorial-link mt-10 font-mono text-xs font-medium tracking-[0.1em] uppercase"
+        className="editorial-link mt-10 font-mono type-zh-meta font-medium tracking-[0.1em] uppercase"
         style={{ color: 'var(--text-primary)' }}
       >
-        <ArrowLeft className="h-3.5 w-3.5 opacity-75" aria-hidden="true" />
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         <span>{isEn ? 'Back to Home' : '返回首页'}</span>
       </a>
     </main>

@@ -38,8 +38,8 @@ export function getOrderCanvasPalette(isDark: boolean): OrderCanvasPalette {
     return {
       bg: '#000000',
       strokePrimary: 'rgba(245, 245, 247, 0.90)',
-      strokeMid: 'rgba(245, 245, 247, 0.48)',
-      strokeFaint: 'rgba(245, 245, 247, 0.21)',
+      strokeMid: 'rgba(245, 245, 247, 0.54)',
+      strokeFaint: 'rgba(245, 245, 247, 0.24)',
       surfaceFill: 'rgba(6, 6, 8, 0.9)',
       accent: '#38BDF8',
       accentSoft: 'rgba(56, 189, 248, 0.30)',
@@ -47,7 +47,7 @@ export function getOrderCanvasPalette(isDark: boolean): OrderCanvasPalette {
       danger: '#F97316',
       dangerSoft: 'rgba(249, 115, 22, 0.28)',
       textPrimary: '#F5F5F7',
-      textMuted: '#98989D',
+      textMuted: '#B4B4BC',
       isDark: true,
     };
   }
@@ -63,9 +63,31 @@ export function getOrderCanvasPalette(isDark: boolean): OrderCanvasPalette {
     danger: '#EA580C',
     dangerSoft: 'rgba(234, 88, 12, 0.22)',
     textPrimary: '#111111',
-    textMuted: '#5C5C60',
+    textMuted: '#4A4A50',
     isDark: false,
   };
+}
+
+export function hasCjk(text: string): boolean {
+  return /[\u3400-\u9fff]/.test(text);
+}
+
+/**
+ * Hard-floored Canvas monospace micro-label font size (>= 12px at all viewports).
+ */
+export function getCanvasMonoFontSize(w: number, scaleBias = 0): number {
+  const base = w >= 2240 ? 13.5 : w >= 1920 ? 13 : w >= 1536 ? 12.5 : 12;
+  return Math.max(12, base + scaleBias);
+}
+
+/**
+ * Hard-floored Canvas CJK label font size (>= 13px at all viewports).
+ */
+export function getCanvasCjkFontSize(w: number): number {
+  if (w >= 2240) return 15;
+  if (w >= 1920) return 14.5;
+  if (w >= 1536) return 13.5;
+  return 13;
 }
 
 export function rotatePoint3D(p: Vec3, yaw: number, pitch: number): Vec3 {
@@ -876,11 +898,53 @@ export function drawCalloutLeader(
   labelOffsetMode: 'inline' | 'above' | 'below' = 'inline',
 ): void {
   if (alpha <= 0.01) return;
-  const clampedLabelX = clamp(labelX, 14, viewportWidth - 14);
-  const clampedElbowX = clamp(elbowX, 12, viewportWidth - 12);
+
+  const titleIsCjk = hasCjk(title);
+  const titleFontSize = titleIsCjk
+    ? getCanvasCjkFontSize(viewportWidth)
+    : Math.max(12, getCanvasMonoFontSize(viewportWidth, 0.5));
+  const titleFont = titleIsCjk
+    ? `600 ${titleFontSize}px "Inter", "PingFang SC", "Noto Sans SC", sans-serif`
+    : `600 ${titleFontSize}px "JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace`;
+
+  const subIsCjk = Boolean(subtitle && hasCjk(subtitle));
+  const subFontSize = subIsCjk
+    ? Math.max(13, getCanvasCjkFontSize(viewportWidth) - 1)
+    : getCanvasMonoFontSize(viewportWidth);
+  const subFont = subIsCjk
+    ? `400 ${subFontSize}px "Inter", "PingFang SC", "Noto Sans SC", sans-serif`
+    : `400 ${subFontSize}px "JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace`;
 
   ctx.save();
   ctx.globalAlpha = clamp(alpha, 0, 1);
+
+  // Measure rendered text width so callouts never clip at left/right viewport edges
+  ctx.font = titleFont;
+  const titleW = ctx.measureText(title).width;
+  let subW = 0;
+  if (subtitle) {
+    ctx.font = subFont;
+    subW = ctx.measureText(subtitle).width;
+  }
+  const maxTextW = Math.max(titleW, subW);
+  const edgePad = viewportWidth < 640 ? 14 : 24;
+  const inlineGap = labelOffsetMode === 'inline' ? 8 : 0;
+
+  let clampedLabelX = clamp(labelX, edgePad, viewportWidth - edgePad);
+  let clampedElbowX = clamp(elbowX, 12, viewportWidth - 12);
+  if (align === 'left') {
+    const maxSafeLabelX = Math.max(edgePad, viewportWidth - edgePad - maxTextW - inlineGap);
+    if (clampedLabelX > maxSafeLabelX) {
+      clampedLabelX = maxSafeLabelX;
+      clampedElbowX = Math.min(clampedElbowX, clampedLabelX - (labelOffsetMode === 'inline' ? 8 : 0));
+    }
+  } else if (align === 'right') {
+    const minSafeLabelX = Math.min(viewportWidth - edgePad, edgePad + maxTextW + inlineGap);
+    if (clampedLabelX < minSafeLabelX) {
+      clampedLabelX = minSafeLabelX;
+      clampedElbowX = Math.max(clampedElbowX, clampedLabelX + (labelOffsetMode === 'inline' ? 8 : 0));
+    }
+  }
 
   // Thin 1px engineering leader line
   ctx.strokeStyle = highlight ? palette.accent : palette.strokeMid;
@@ -907,33 +971,31 @@ export function drawCalloutLeader(
     ctx.stroke();
   }
 
-  // Clamped monospace typography (inline side-by-side or cleanly above/below horizontal rail)
+  // Clamped typography (inline side-by-side or cleanly above/below horizontal rail)
   let textX: number;
   let textY: number;
   if (labelOffsetMode === 'inline') {
     textX =
       align === 'left'
-        ? Math.min(viewportWidth - 14, clampedLabelX + 8)
-        : Math.max(14, clampedLabelX - 8);
-    textY = subtitle ? labelY - 6 : labelY;
+        ? Math.min(viewportWidth - edgePad, clampedLabelX + 8)
+        : Math.max(edgePad, clampedLabelX - 8);
+    textY = subtitle ? labelY - 9 : labelY;
   } else {
     textX = clampedLabelX;
-    textY = labelOffsetMode === 'above' ? labelY - 9 : labelY + 11;
+    textY = labelOffsetMode === 'above' ? labelY - 11 : labelY + 13;
   }
 
+  const lineStep = viewportWidth >= 1920 ? 20 : 18;
   ctx.textAlign = align;
   ctx.textBaseline = 'middle';
-  ctx.font =
-    viewportWidth < 640
-      ? '600 9.5px "JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace'
-      : '600 10.5px "JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace';
+  ctx.font = titleFont;
   ctx.fillStyle = highlight ? palette.accent : palette.textPrimary;
   ctx.fillText(title, textX, textY);
 
   if (subtitle) {
-    ctx.font = '400 10px "Inter", "PingFang SC", "Noto Sans SC", sans-serif';
+    ctx.font = subFont;
     ctx.fillStyle = palette.textMuted;
-    ctx.fillText(subtitle, textX, textY + 14);
+    ctx.fillText(subtitle, textX, textY + lineStep);
   }
 
   ctx.restore();

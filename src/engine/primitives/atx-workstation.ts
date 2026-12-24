@@ -12,6 +12,7 @@ import {
   drawUHeatpipe3D,
   easeOutCubic,
   evalCubicBezier3D,
+  getCanvasMonoFontSize,
   lerp,
   project3D,
   smoothstep,
@@ -38,6 +39,21 @@ export function addVec3(a: Vec3, b: Vec3): Vec3 {
 
 export function lerpVec3(a: Vec3, b: Vec3, t: number): Vec3 {
   return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+}
+
+/**
+ * Shared responsive CAD scale solver across Scene 03 and Scene 04 so large
+ * 2K/4K viewports display a proportionally larger workstation with zero jump.
+ */
+export function computeWorkstationCadScale(w: number, h: number): number {
+  const isMobile = w < 640;
+  const isTablet = w >= 640 && w < 1024;
+  const maxCadScale = w >= 1600 ? lerp(0.96, 1.44, smoothstep(1600, 2560, w)) : 0.94;
+  return clamp(
+    Math.min(w / (isMobile ? 770 : isTablet ? 760 : 880), h / (isMobile ? 740 : 660)),
+    isMobile ? 0.37 : 0.62,
+    maxCadScale,
+  );
 }
 
 /**
@@ -703,12 +719,14 @@ export function drawWorkstationPostEffects(
   if (stampAlpha > 0.01) {
     const datumPt = project3D([0, PCB_H * 0.56, Z_PCB_SEAT - 6], cam);
     if (datumPt) {
+      const vw = ctx.canvas.clientWidth || 1440;
+      const monoFontPx = getCanvasMonoFontSize(vw);
       ctx.save();
       ctx.globalAlpha = stampAlpha;
-      ctx.font = '600 9.5px "JetBrains Mono", ui-monospace, monospace';
+      ctx.font = `600 ${monoFontPx}px "JetBrains Mono", ui-monospace, monospace`;
       ctx.textAlign = 'center';
       ctx.fillStyle = palette.accent;
-      ctx.fillText(dict.postReadyTag, datumPt.x, datumPt.y + 22 * cam.scale);
+      ctx.fillText(dict.postReadyTag, datumPt.x, datumPt.y + 24 * cam.scale);
       ctx.restore();
     }
   }
@@ -779,7 +797,7 @@ export function drawWorkstationCallouts(
   const separateLabels = (items: { d: CalloutDef; x: number; y: number }[]): number[] => {
     items.sort((a, b) => a.y - b.y);
     const ys = items.map((it) => it.y);
-    const minGap = isMobile ? 42 : 66;
+    const minGap = isMobile ? 48 : w >= 1920 ? 84 : 74;
     for (let i = 1; i < ys.length; i += 1) {
       if (ys[i] - ys[i - 1] < minGap) ys[i] = ys[i - 1] + minGap;
     }
@@ -866,8 +884,8 @@ export function drawWorkstationCallouts(
       );
     }
   } else {
-    const leftLabelX = Math.max(195, cam.cx - 225 * cam.scale - 78);
-    const rightLabelX = Math.min(w - 205, cam.cx + 225 * cam.scale + 78);
+    const leftLabelX = Math.max(220, cam.cx - 225 * cam.scale - 82);
+    const rightLabelX = Math.min(w - 220, cam.cx + 225 * cam.scale + 82);
 
     leftItems.forEach((it, idx) => {
       drawCalloutLeader(

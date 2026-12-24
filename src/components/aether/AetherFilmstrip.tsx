@@ -193,7 +193,7 @@ export default function AetherFilmstrip({ persona, isDev }: AetherFilmstripProps
     <section id="aether-filmstrip" className="relative scroll-mt-16 py-24 sm:py-32">
       {/* Header */}
       <div className="mx-auto max-w-6xl px-6 sm:px-12">
-        <p className="font-mono text-[11px] tracking-[0.16em] text-pink-200/85 uppercase">
+        <p className="font-mono type-mono-micro tracking-[0.16em] text-pink-200/85 uppercase">
           {t.filmstripEyebrow}
         </p>
         <h2 className="mt-3 text-[clamp(2rem,4.6vw,3.6rem)] font-semibold tracking-[-0.03em] text-white">
@@ -225,7 +225,7 @@ export default function AetherFilmstrip({ persona, isDev }: AetherFilmstripProps
           </div>
 
           <div className="hidden items-center gap-4 text-slate-200/70 sm:flex">
-            <span className="font-mono text-[10px] tracking-[0.08em]">{t.filmstripHint}</span>
+            <span className="font-mono type-zh-meta tracking-[0.06em]">{t.filmstripHint}</span>
             <button
               type="button"
               onClick={() => nudge(-1)}
@@ -273,7 +273,7 @@ export default function AetherFilmstrip({ persona, isDev }: AetherFilmstripProps
               />
 
               {/* Top Reel Metadata */}
-              <div className="relative z-10 flex items-center justify-between gap-3 font-mono text-[10px] tracking-[0.14em] text-white/75 uppercase">
+              <div className="relative z-10 flex items-center justify-between gap-3 font-mono type-zh-meta tracking-[0.12em] text-white/80 uppercase">
                 <span>
                   {poster.indexLabel} // {poster.categoryLabel}
                 </span>
@@ -291,7 +291,7 @@ export default function AetherFilmstrip({ persona, isDev }: AetherFilmstripProps
                   {poster.title}
                 </h3>
                 {poster.meta && (
-                  <p className="mt-3 font-mono text-[11px] tracking-[0.06em] text-sky-100/80">
+                  <p className="mt-3 font-mono type-zh-meta tracking-[0.04em] text-sky-100/85">
                     {poster.meta}
                   </p>
                 )}

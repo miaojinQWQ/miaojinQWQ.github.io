@@ -35,14 +35,14 @@ export default function OrderConnectSection({ persona, contacts }: OrderConnectS
     <section
       id="order-connect"
       aria-labelledby="order-connect-heading"
-      className="relative scroll-mt-12"
+      className="relative scroll-mt-16"
     >
       {/* Single subtle horizontal hairline separator */}
       <div className="w-full" style={{ borderTop: '1px solid var(--hairline)' }} />
 
-      <div className="mx-auto max-w-5xl px-6 pt-28 pb-16 sm:px-10 sm:pt-36 sm:pb-20">
+      <div className="container-content px-6 pt-28 pb-16 sm:px-10 sm:pt-36 sm:pb-24">
         <p
-          className="font-mono text-[11px] tracking-[0.16em] uppercase"
+          className="font-mono type-mono-micro tracking-[0.16em] uppercase"
           style={{ color: 'var(--accent)' }}
         >
           {t.eyebrow}
@@ -50,14 +50,14 @@ export default function OrderConnectSection({ persona, contacts }: OrderConnectS
 
         <h2
           id="order-connect-heading"
-          className="mt-5 max-w-3xl text-[clamp(2.1rem,5vw,4rem)] font-semibold leading-[1.08] tracking-[-0.036em] text-balance"
+          className="mt-5 max-w-4xl text-[clamp(2.25rem,1.75rem+1.8vw,4.5rem)] font-semibold leading-[1.08] tracking-[-0.036em] text-balance"
           style={{ color: 'var(--text-primary)' }}
         >
           {t.title}
         </h2>
 
         <p
-          className="mt-6 max-w-xl text-[15px] leading-[1.78] sm:text-lg"
+          className="mt-6 max-w-2xl type-body"
           style={{ color: 'var(--text-secondary)' }}
         >
           {t.desc}
@@ -69,7 +69,7 @@ export default function OrderConnectSection({ persona, contacts }: OrderConnectS
             <button
               type="button"
               onClick={() => void handleCopyEmail()}
-              className="group cursor-pointer break-all text-left font-mono text-[clamp(1.35rem,3.6vw,2.75rem)] font-medium tracking-[-0.025em] transition-colors"
+              className="group cursor-pointer break-all text-left font-mono text-[clamp(1.35rem,1.1rem+2.1vw,3.25rem)] font-medium tracking-[-0.025em] transition-colors"
               style={{
                 color: copied ? 'var(--accent)' : 'var(--text-primary)',
               }}
@@ -78,7 +78,7 @@ export default function OrderConnectSection({ persona, contacts }: OrderConnectS
               <span>{clientEmail || t.copyEmail}</span>
             </button>
 
-            <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-4 text-sm font-medium">
+            <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-4 text-[15px] font-medium sm:text-base min-[1920px]:text-lg">
               <button
                 type="button"
                 onClick={() => void handleCopyEmail()}
@@ -86,9 +86,9 @@ export default function OrderConnectSection({ persona, contacts }: OrderConnectS
                 style={{ color: copied ? 'var(--accent)' : 'var(--text-primary)' }}
               >
                 {copied ? (
-                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Check className="h-4 w-4 min-[1920px]:h-[18px] min-[1920px]:w-[18px]" aria-hidden="true" />
                 ) : (
-                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Copy className="h-4 w-4 min-[1920px]:h-[18px] min-[1920px]:w-[18px]" aria-hidden="true" />
                 )}
                 <span>{copied ? t.copiedEmail : t.copyEmail}</span>
               </button>
@@ -99,7 +99,7 @@ export default function OrderConnectSection({ persona, contacts }: OrderConnectS
                   className="editorial-link"
                   style={{ color: 'var(--text-secondary)' }}
                 >
-                  <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Mail className="h-4 w-4 min-[1920px]:h-[18px] min-[1920px]:w-[18px]" aria-hidden="true" />
                   <span>{t.openMail}</span>
                 </a>
               )}
@@ -113,7 +113,7 @@ export default function OrderConnectSection({ persona, contacts }: OrderConnectS
                   style={{ color: 'var(--text-secondary)' }}
                 >
                   <span>{t.visitGithub}</span>
-                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  <ArrowUpRight className="h-4 w-4 min-[1920px]:h-[18px] min-[1920px]:w-[18px]" aria-hidden="true" />
                 </a>
               )}
             </div>
@@ -126,26 +126,26 @@ export default function OrderConnectSection({ persona, contacts }: OrderConnectS
           style={{ borderTop: '1px solid var(--hairline)' }}
         >
           <div className="space-y-1.5">
-            <p className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
+            <p className="text-base font-medium min-[1920px]:text-lg" style={{ color: 'var(--text-primary)' }}>
               {lang === 'zh' ? id.name_zh : id.name_en}
               <span className="ml-2 font-normal" style={{ color: 'var(--text-tertiary)' }}>
                 {lang === 'zh' ? id.name_en : id.name_zh}
               </span>
             </p>
-            <p className="font-mono text-[11px] tracking-[0.04em]" style={{ color: 'var(--text-tertiary)' }}>
+            <p className="font-mono type-zh-meta tracking-[0.04em]" style={{ color: 'var(--text-tertiary)' }}>
               {lang === 'zh' ? `${id.affiliation_zh} · ${id.location_zh}` : `${id.affiliation_en} · ${id.location_en}`}
             </p>
           </div>
 
           {ENABLE_AETHER_MODE && (
             <div className="flex flex-col items-start gap-2 sm:items-end">
-              <span className="text-xs" style={{ color: 'var(--text-tertiary)' }}>
+              <span className="type-zh-meta" style={{ color: 'var(--text-tertiary)' }}>
                 {t.aetherPrompt}
               </span>
               <button
                 type="button"
                 onClick={(e) => setMode('aether', { x: e.clientX, y: e.clientY })}
-                className="editorial-link cursor-pointer gap-3 font-mono text-xs font-medium tracking-[0.12em] uppercase"
+                className="editorial-link cursor-pointer gap-3 font-mono type-zh-meta font-medium tracking-[0.12em] uppercase"
                 style={{ color: 'var(--text-primary)' }}
               >
                 <span className="phase-orb" aria-hidden="true">

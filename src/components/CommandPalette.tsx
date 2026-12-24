@@ -540,7 +540,7 @@ export default function CommandPalette({
             grouped.map((section) => (
               <div key={section.group} className="mb-4 last:mb-0">
                 <div
-                  className="px-3 pb-1.5 font-mono text-[10px] tracking-[0.14em] uppercase"
+                  className="px-3 pb-1.5 font-mono type-zh-meta tracking-[0.12em] uppercase"
                   style={{ color: 'var(--text-tertiary)' }}
                 >
                   {section.label}
@@ -573,10 +573,10 @@ export default function CommandPalette({
                           </span>
                           {item.isActive && (
                             <span
-                              className="inline-flex shrink-0 items-center gap-1 font-mono text-[10px] tracking-[0.06em]"
+                              className="inline-flex shrink-0 items-center gap-1 font-mono type-zh-meta tracking-[0.04em]"
                               style={{ color: 'var(--accent)' }}
                             >
-                              <Check className="h-3 w-3" aria-hidden="true" />
+                              <Check className="h-3.5 w-3.5" aria-hidden="true" />
                               {t.activeTag}
                             </span>
                           )}
@@ -591,7 +591,7 @@ export default function CommandPalette({
         </div>
 
         <div
-          className="flex items-center justify-between px-6 py-3 font-mono text-[11px]"
+          className="flex items-center justify-between px-6 py-3 font-mono type-zh-meta"
           style={{
             borderTop: '1px solid var(--hairline)',
             color: 'var(--text-tertiary)',

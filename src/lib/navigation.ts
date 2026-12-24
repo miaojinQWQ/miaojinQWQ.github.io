@@ -258,7 +258,7 @@ export function resolveSectionTargetY(sectionId: string): number | null {
   const el = document.getElementById(sectionId);
   if (!el) return null;
 
-  // Respect scroll-mt-12 (48px) for reading sections; sticky relay tracks start flush at offsetTop
+  // Respect sticky header height dynamically for reading sections; sticky relay tracks start flush at offsetTop
   const relaySceneAttr = el.getAttribute('data-relay-scene');
   const isStickyTrack =
     (Boolean(relaySceneAttr) && relaySceneAttr !== 'outro-settle' && relaySceneAttr !== 'hero-orbit') ||
@@ -270,7 +270,8 @@ export function resolveSectionTargetY(sectionId: string): number | null {
   if (isStickyTrack) {
     return Math.max(0, rectTop);
   }
-  return Math.max(0, rectTop - 48);
+  const navH = document.querySelector<HTMLElement>('header.minimal-topnav')?.getBoundingClientRect().height || 56;
+  return Math.max(0, rectTop - navH);
 }
 
 export function navigateToSection(

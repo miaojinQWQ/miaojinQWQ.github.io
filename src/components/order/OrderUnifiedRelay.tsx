@@ -219,11 +219,11 @@ export default function OrderUnifiedRelay({ persona, contacts }: OrderUnifiedRel
         <section
           id="order-hero"
           data-relay-scene="hero-orbit"
-          className="mx-auto grid min-h-svh max-w-6xl grid-cols-1 items-center gap-10 px-6 pt-24 pb-16 lg:grid-cols-12 lg:px-10"
+          className="container-wide grid min-h-svh grid-cols-1 items-center gap-10 px-6 pt-24 pb-16 sm:px-10 lg:grid-cols-12 lg:px-12"
         >
           <div className="lg:col-span-6">
             <p
-              className="font-mono text-[11px] tracking-[0.14em] uppercase"
+              className="font-mono type-zh-meta tracking-[0.12em] uppercase"
               style={{ color: 'var(--text-tertiary)' }}
             >
               {lang === 'zh'
@@ -231,18 +231,18 @@ export default function OrderUnifiedRelay({ persona, contacts }: OrderUnifiedRel
                 : `${id.name_en} · ${id.affiliation_en}`}
             </p>
             <h1
-              className="mt-5 text-[clamp(2rem,4.2vw,3.4rem)] font-semibold leading-[1.12] tracking-[-0.032em] text-balance"
+              className="mt-5 text-[clamp(2.25rem,1.95rem+1.45vw,4.25rem)] font-semibold leading-[1.1] tracking-[-0.034em] text-balance"
               style={{ color: 'var(--text-primary)' }}
             >
               {dict.hero.manifesto}
             </h1>
             <p
-              className="mt-6 max-w-xl text-[15px] leading-[1.8]"
+              className="mt-6 max-w-[54ch] type-body"
               style={{ color: 'var(--text-secondary)' }}
             >
               {dict.hero.bio}
             </p>
-            <div className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-3 text-sm font-medium">
+            <div className="mt-8 flex flex-wrap items-center gap-x-8 gap-y-3 text-[15px] font-medium sm:text-base min-[1920px]:text-lg">
               {contacts.github && (
                 <a
                   href={contacts.github}
@@ -252,7 +252,7 @@ export default function OrderUnifiedRelay({ persona, contacts }: OrderUnifiedRel
                   style={{ color: 'var(--text-primary)' }}
                 >
                   <span>{dict.hero.githubLabel}</span>
-                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  <ArrowUpRight className="h-4 w-4 min-[1920px]:h-[18px] min-[1920px]:w-[18px]" aria-hidden="true" />
                 </a>
               )}
               {hasEmail && (
@@ -263,9 +263,9 @@ export default function OrderUnifiedRelay({ persona, contacts }: OrderUnifiedRel
                   style={{ color: copied ? 'var(--accent)' : 'var(--text-primary)' }}
                 >
                   {copied ? (
-                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Check className="h-4 w-4 min-[1920px]:h-[18px] min-[1920px]:w-[18px]" aria-hidden="true" />
                   ) : (
-                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Copy className="h-4 w-4 min-[1920px]:h-[18px] min-[1920px]:w-[18px]" aria-hidden="true" />
                   )}
                   <span>{copied ? dict.hero.copiedLabel : clientEmail || dict.hero.copyEmailLabel}</span>
                 </button>
@@ -285,22 +285,22 @@ export default function OrderUnifiedRelay({ persona, contacts }: OrderUnifiedRel
         <section
           id="order-dft"
           data-relay-scene="coin-cell-dft"
-          className="mx-auto max-w-5xl px-6 py-24 sm:px-10"
+          className="container-content px-6 py-24 sm:px-10 sm:py-32"
           style={{ borderTop: '1px solid var(--hairline)' }}
         >
           <p
-            className="font-mono text-[11px] tracking-[0.16em] uppercase"
+            className="font-mono type-mono-micro tracking-[0.16em] uppercase"
             style={{ color: 'var(--accent)' }}
           >
             {dict.oneShot.act4Eyebrow}
           </p>
           <h2
-            className="mt-3 text-[clamp(1.9rem,4vw,3rem)] font-semibold tracking-[-0.03em]"
+            className="mt-3 text-[clamp(1.875rem,1.45rem+1.4vw,3.6rem)] font-semibold tracking-[-0.03em]"
             style={{ color: 'var(--text-primary)' }}
           >
             {dict.oneShot.act4Title}
           </h2>
-          <div className="mt-10 grid grid-cols-1 gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-10 grid grid-cols-1 gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 min-[1920px]:gap-x-12 min-[1920px]:gap-y-10">
             {dict.oneShot.capabilityMatrix.map((item) => (
               <div
                 key={item.title}
@@ -308,19 +308,19 @@ export default function OrderUnifiedRelay({ persona, contacts }: OrderUnifiedRel
                 style={{ borderTop: '1px solid var(--hairline)' }}
               >
                 <div
-                  className="font-mono text-lg font-medium"
+                  className="font-mono text-[clamp(1.15rem,1.02rem+0.6vw,1.8rem)] font-medium"
                   style={{ color: 'var(--text-primary)' }}
                 >
                   {item.title}
                 </div>
                 <div
-                  className="mt-1 font-mono text-[10px] tracking-[0.08em] uppercase"
+                  className="mt-1 font-mono type-zh-meta tracking-[0.06em] uppercase"
                   style={{ color: 'var(--accent)' }}
                 >
                   {item.subtitle}
                 </div>
                 <p
-                  className="mt-2 text-xs leading-relaxed"
+                  className="mt-2 type-body-sm"
                   style={{ color: 'var(--text-secondary)' }}
                 >
                   {item.desc}
@@ -334,42 +334,42 @@ export default function OrderUnifiedRelay({ persona, contacts }: OrderUnifiedRel
           <section
             id="order-agent"
             data-relay-scene="agent-audit"
-            className="mx-auto max-w-5xl px-6 py-24 sm:px-10"
+            className="container-content px-6 py-24 sm:px-10 sm:py-32"
             style={{ borderTop: '1px solid var(--hairline)' }}
           >
             <p
-              className="font-mono text-[11px] tracking-[0.16em] uppercase"
+              className="font-mono type-mono-micro tracking-[0.16em] uppercase"
               style={{ color: 'var(--accent)' }}
             >
               {dict.agentStage.eyebrow}
             </p>
             <h2
-              className="mt-3 text-[clamp(1.9rem,4vw,3rem)] font-semibold tracking-[-0.03em]"
+              className="mt-3 text-[clamp(1.875rem,1.45rem+1.4vw,3.6rem)] font-semibold tracking-[-0.03em]"
               style={{ color: 'var(--text-primary)' }}
             >
               {lang === 'zh' ? tierAgent.title_zh : tierAgent.title_en}
             </h2>
             <p
-              className="mt-4 max-w-3xl text-sm leading-relaxed"
+              className="mt-4 max-w-4xl type-body"
               style={{ color: 'var(--text-secondary)' }}
             >
               {lang === 'zh' ? tierAgent.summary_zh : tierAgent.summary_en}
             </p>
-            <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {dict.agentStage.pillars.map((pillar) => (
                 <div
                   key={pillar.en}
-                  className="pt-2.5"
+                  className="pt-3"
                   style={{ borderTop: '1px solid var(--hairline)' }}
                 >
                   <div
-                    className="font-mono text-[11px] font-medium"
+                    className="font-mono type-mono-micro font-medium"
                     style={{ color: 'var(--text-primary)' }}
                   >
                     {pillar.en}
                   </div>
                   {pillar.sub && (
-                    <div className="mt-1 text-xs" style={{ color: 'var(--text-tertiary)' }}>
+                    <div className="mt-1 type-zh-meta" style={{ color: 'var(--text-tertiary)' }}>
                       {pillar.sub}
                     </div>
                   )}
@@ -391,23 +391,23 @@ export default function OrderUnifiedRelay({ persona, contacts }: OrderUnifiedRel
           <section
             id="order-hardware"
             data-relay-scene="pc-assembly"
-            className="mx-auto max-w-5xl px-6 py-24 sm:px-10"
+            className="container-content px-6 py-24 sm:px-10 sm:py-32"
             style={{ borderTop: '1px solid var(--hairline)' }}
           >
             <p
-              className="font-mono text-[11px] tracking-[0.16em] uppercase"
+              className="font-mono type-mono-micro tracking-[0.16em] uppercase"
               style={{ color: 'var(--accent)' }}
             >
               {dict.hardwareStage.eyebrow}
             </p>
             <h2
-              className="mt-3 text-[clamp(1.9rem,4vw,3rem)] font-semibold tracking-[-0.03em]"
+              className="mt-3 text-[clamp(1.875rem,1.45rem+1.4vw,3.6rem)] font-semibold tracking-[-0.03em]"
               style={{ color: 'var(--text-primary)' }}
             >
               {lang === 'zh' ? tierHw.title_zh : tierHw.title_en}
             </h2>
             <p
-              className="mt-4 max-w-2xl text-sm leading-relaxed"
+              className="mt-4 max-w-3xl type-body"
               style={{ color: 'var(--text-secondary)' }}
             >
               {lang === 'zh' ? tierHw.summary_zh : tierHw.summary_en}
@@ -442,15 +442,15 @@ export default function OrderUnifiedRelay({ persona, contacts }: OrderUnifiedRel
         <section
           id="order-hero"
           data-relay-scene="hero-orbit"
-          className="relative z-10 flex min-h-svh w-full items-start pt-20 pb-6 lg:items-center lg:pt-12 lg:pb-8"
+          className="relative z-10 flex min-h-svh w-full items-start pt-24 pb-6 lg:items-center lg:pt-16 lg:pb-8"
         >
-          <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center px-6 sm:px-10 lg:grid-cols-12 lg:px-12">
+          <div className="container-wide grid grid-cols-1 items-center px-6 sm:px-10 lg:grid-cols-12 lg:px-12">
             <div
               ref={heroCopyRef}
-              className="max-w-xl will-change-transform lg:col-span-6 lg:pr-8"
+              className="max-w-xl will-change-transform lg:col-span-6 lg:pr-8 2xl:max-w-2xl min-[1920px]:max-w-[46rem]"
             >
               <p
-                className="font-mono text-[10.5px] tracking-[0.14em] uppercase sm:text-[11px]"
+                className="font-mono type-zh-meta tracking-[0.12em] uppercase"
                 style={{ color: 'var(--text-tertiary)' }}
               >
                 {lang === 'zh'
@@ -459,20 +459,20 @@ export default function OrderUnifiedRelay({ persona, contacts }: OrderUnifiedRel
               </p>
 
               <h1
-                className="mt-5 text-[clamp(1.85rem,4.05vw,3.35rem)] font-semibold leading-[1.12] tracking-[-0.034em] text-balance"
+                className="mt-5 text-[clamp(2.25rem,1.95rem+1.45vw,4.25rem)] font-semibold leading-[1.1] tracking-[-0.034em] text-balance"
                 style={{ color: 'var(--text-primary)' }}
               >
                 {dict.hero.manifesto}
               </h1>
 
               <p
-                className="mt-5 max-w-[50ch] text-[14px] leading-[1.78] sm:mt-6 sm:text-[15.5px]"
+                className="mt-6 max-w-[54ch] type-body"
                 style={{ color: 'var(--text-secondary)' }}
               >
                 {dict.hero.bio}
               </p>
 
-              <div className="mt-7 flex flex-wrap items-center gap-x-7 gap-y-3 text-sm font-medium sm:mt-9">
+              <div className="mt-8 flex flex-wrap items-center gap-x-8 gap-y-3 text-[15px] font-medium sm:mt-10 sm:text-base min-[1920px]:text-lg">
                 {contacts.github && (
                   <a
                     href={contacts.github}
@@ -482,7 +482,7 @@ export default function OrderUnifiedRelay({ persona, contacts }: OrderUnifiedRel
                     style={{ color: 'var(--text-primary)' }}
                   >
                     <span>{dict.hero.githubLabel}</span>
-                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    <ArrowUpRight className="h-4 w-4 min-[1920px]:h-[18px] min-[1920px]:w-[18px]" aria-hidden="true" />
                   </a>
                 )}
 
@@ -494,15 +494,15 @@ export default function OrderUnifiedRelay({ persona, contacts }: OrderUnifiedRel
                     style={{ color: copied ? 'var(--accent)' : 'var(--text-primary)' }}
                   >
                     {copied ? (
-                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      <Check className="h-4 w-4 min-[1920px]:h-[18px] min-[1920px]:w-[18px]" aria-hidden="true" />
                     ) : (
-                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                      <Copy className="h-4 w-4 min-[1920px]:h-[18px] min-[1920px]:w-[18px]" aria-hidden="true" />
                     )}
                     <span>{clientEmail || dict.hero.copyEmailLabel}</span>
                     {copied && (
                       <span
                         aria-hidden="true"
-                        className="ml-1 font-mono text-[10px] tracking-[0.06em]"
+                        className="ml-1 font-mono type-zh-meta tracking-[0.04em]"
                         style={{ color: 'var(--accent)' }}
                       >
                         {dict.hero.copiedLabel}
@@ -515,11 +515,11 @@ export default function OrderUnifiedRelay({ persona, contacts }: OrderUnifiedRel
               <button
                 type="button"
                 onClick={() => jumpToStage(1)}
-                className="mt-9 hidden cursor-pointer items-center gap-2 font-mono text-[10.5px] tracking-[0.14em] uppercase transition-colors hover:text-[var(--text-primary)] lg:inline-flex"
+                className="mt-10 hidden cursor-pointer items-center gap-2 font-mono type-zh-meta tracking-[0.12em] uppercase transition-colors hover:text-[var(--text-primary)] lg:inline-flex"
                 style={{ color: 'var(--text-tertiary)' }}
               >
                 <span>{dict.hero.scrollCue}</span>
-                <ArrowDown className="h-3 w-3" aria-hidden="true" />
+                <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
 
@@ -532,23 +532,23 @@ export default function OrderUnifiedRelay({ persona, contacts }: OrderUnifiedRel
         <section
           id="order-dft"
           data-relay-scene="coin-cell-dft"
-          className="relative z-10 h-[400svh] w-full scroll-mt-12 md:h-[420svh]"
+          className="relative z-10 h-[400svh] w-full scroll-mt-16 md:h-[420svh]"
         >
           <div className="pointer-events-none sticky top-0 h-svh w-full overflow-hidden">
             {/* Sub-layer A: Core Headline Re-emergence above Centered Coin Cell */}
             <div
               ref={dftHeadlineRef}
               style={{ opacity: 0 }}
-              className="absolute inset-x-0 top-20 flex flex-col items-center px-6 text-center will-change-transform sm:top-24"
+              className="absolute inset-x-0 top-[calc(var(--nav-height)+24px)] flex flex-col items-center px-6 text-center will-change-transform"
             >
               <p
-                className="font-mono text-[10.5px] tracking-[0.18em] uppercase"
+                className="font-mono type-mono-micro tracking-[0.18em] uppercase"
                 style={{ color: 'var(--accent)' }}
               >
                 {dict.oneShot.act2Eyebrow}
               </p>
               <h2
-                className="mt-3 max-w-4xl text-[clamp(1.6rem,3.6vw,2.85rem)] font-semibold leading-[1.12] tracking-[-0.032em] text-balance"
+                className="mt-3 max-w-5xl text-[clamp(1.875rem,1.45rem+1.4vw,3.75rem)] font-semibold leading-[1.12] tracking-[-0.032em] text-balance"
                 style={{ color: 'var(--text-primary)' }}
               >
                 {persona.mode_order.headline[lang]}
@@ -559,22 +559,22 @@ export default function OrderUnifiedRelay({ persona, contacts }: OrderUnifiedRel
             <div
               ref={dftAct2Ref}
               style={{ opacity: 0 }}
-              className="absolute bottom-14 left-6 max-w-xs will-change-transform sm:bottom-16 sm:left-12 sm:max-w-sm"
+              className="absolute bottom-14 left-6 max-w-sm will-change-transform sm:bottom-16 sm:left-12 sm:max-w-md min-[1920px]:bottom-20 min-[1920px]:left-16 min-[1920px]:max-w-lg"
             >
               <p
-                className="font-mono text-[10px] tracking-[0.16em] uppercase"
+                className="font-mono type-mono-micro tracking-[0.16em] uppercase"
                 style={{ color: 'var(--accent)' }}
               >
                 {dict.oneShot.act2Eyebrow}
               </p>
               <h3
-                className="mt-2 text-lg font-semibold tracking-[-0.02em] sm:text-2xl"
+                className="mt-2 text-xl font-semibold tracking-[-0.02em] sm:text-2xl min-[1920px]:text-3xl"
                 style={{ color: 'var(--text-primary)' }}
               >
                 {dict.oneShot.act2Title}
               </h3>
               <p
-                className="mt-2 text-xs leading-relaxed sm:text-[13px]"
+                className="mt-2 type-body-sm"
                 style={{ color: 'var(--text-secondary)' }}
               >
                 {dict.oneShot.act2Desc}
@@ -588,39 +588,39 @@ export default function OrderUnifiedRelay({ persona, contacts }: OrderUnifiedRel
               className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center will-change-transform"
             >
               <p
-                className="font-mono text-[10.5px] tracking-[0.18em] uppercase"
+                className="font-mono type-mono-micro tracking-[0.18em] uppercase"
                 style={{ color: 'var(--accent)' }}
               >
                 {dict.oneShot.act4Eyebrow}
               </p>
               <h2
-                className="mt-3 max-w-3xl text-[clamp(1.65rem,3.8vw,2.9rem)] font-semibold leading-[1.12] tracking-[-0.032em] text-balance"
+                className="mt-3 max-w-4xl text-[clamp(1.875rem,1.45rem+1.4vw,3.6rem)] font-semibold leading-[1.12] tracking-[-0.032em] text-balance"
                 style={{ color: 'var(--text-primary)' }}
               >
                 {dict.oneShot.act4Title}
               </h2>
 
-              <div className="mt-9 grid w-full max-w-3xl grid-cols-2 gap-x-6 gap-y-6 text-left sm:mt-12 sm:grid-cols-3 sm:gap-x-10 sm:gap-y-8">
+              <div className="mt-9 grid w-full max-w-3xl grid-cols-2 gap-x-7 gap-y-6 text-left sm:mt-12 sm:grid-cols-3 sm:gap-x-10 sm:gap-y-8 xl:max-w-[820px] 2xl:max-w-[900px] min-[1920px]:max-w-[980px] min-[1920px]:gap-x-12 min-[1920px]:gap-y-10">
                 {dict.oneShot.capabilityMatrix.map((item) => (
                   <div
                     key={item.title}
-                    className="pt-3"
+                    className="pt-3.5"
                     style={{ borderTop: '1px solid var(--hairline)' }}
                   >
                     <div
-                      className="font-mono text-[clamp(1.05rem,2vw,1.5rem)] font-medium tracking-[-0.02em]"
+                      className="font-mono text-[clamp(1.15rem,1.02rem+0.6vw,1.8rem)] font-medium tracking-[-0.02em]"
                       style={{ color: 'var(--text-primary)' }}
                     >
                       {item.title}
                     </div>
                     <div
-                      className="mt-0.5 font-mono text-[9.5px] tracking-[0.08em] uppercase"
+                      className="mt-1 font-mono type-zh-meta tracking-[0.06em] uppercase"
                       style={{ color: 'var(--accent)' }}
                     >
                       {item.subtitle}
                     </div>
                     <p
-                      className="mt-1.5 hidden text-[12px] leading-[1.55] sm:block"
+                      className="mt-1.5 hidden type-body-sm sm:block"
                       style={{ color: 'var(--text-secondary)' }}
                     >
                       {item.desc}
@@ -637,50 +637,50 @@ export default function OrderUnifiedRelay({ persona, contacts }: OrderUnifiedRel
           <section
             id="order-agent"
             data-relay-scene="agent-audit"
-            className="relative z-10 h-[300svh] w-full scroll-mt-12 md:h-[310svh]"
+            className="relative z-10 h-[300svh] w-full scroll-mt-16 md:h-[310svh]"
           >
             <div className="pointer-events-none sticky top-0 h-svh w-full overflow-hidden">
               <div
                 ref={agentHudRef}
                 style={{ opacity: 0 }}
-                className="absolute inset-x-0 top-14 flex flex-col items-center px-6 text-center will-change-transform sm:top-[68px]"
+                className="absolute inset-x-0 top-[calc(var(--nav-height)+14px)] flex flex-col items-center px-6 text-center will-change-transform"
               >
                 <p
-                  className="font-mono text-[10px] tracking-[0.18em] uppercase sm:text-[10.5px]"
+                  className="font-mono type-mono-micro tracking-[0.18em] uppercase"
                   style={{ color: 'var(--accent)' }}
                 >
                   {dict.agentStage.eyebrow}
                 </p>
                 <h2
-                  className="mt-2 max-w-4xl text-[clamp(1.45rem,3.1vw,2.35rem)] font-semibold leading-[1.15] tracking-[-0.032em] text-balance"
+                  className="mt-2 max-w-5xl text-[clamp(1.625rem,1.2rem+1.3vw,3.25rem)] font-semibold leading-[1.15] tracking-[-0.032em] text-balance"
                   style={{ color: 'var(--text-primary)' }}
                 >
                   {lang === 'zh' ? tierAgent.title_zh : tierAgent.title_en}
                 </h2>
                 <p
-                  className="mt-2.5 max-w-3xl text-[12px] leading-[1.64] sm:text-[13.5px]"
+                  className="mt-2.5 max-w-4xl type-body-sm"
                   style={{ color: 'var(--text-secondary)' }}
                 >
                   {lang === 'zh' ? tierAgent.summary_zh : tierAgent.summary_en}
                 </p>
 
                 {/* Borderless Horizontal 4-Pillar Engineering Capabilities Strip */}
-                <div className="mt-3.5 hidden w-full max-w-4xl grid-cols-4 gap-5 text-left md:grid">
+                <div className="mt-4 hidden w-full max-w-5xl grid-cols-4 gap-6 text-left md:grid min-[1920px]:max-w-6xl">
                   {dict.agentStage.pillars.map((pillar) => (
                     <div
                       key={pillar.en}
-                      className="pt-2"
+                      className="pt-2.5"
                       style={{ borderTop: '1px solid var(--hairline)' }}
                     >
                       <div
-                        className="font-mono text-[10px] font-medium tracking-[0.04em]"
+                        className="font-mono type-mono-micro font-medium tracking-[0.04em]"
                         style={{ color: 'var(--text-primary)' }}
                       >
                         {pillar.en}
                       </div>
                       {pillar.sub && (
                         <div
-                          className="mt-0.5 text-[11px] leading-snug"
+                          className="mt-1 type-zh-meta leading-snug"
                           style={{ color: 'var(--text-tertiary)' }}
                         >
                           {pillar.sub}
@@ -695,11 +695,11 @@ export default function OrderUnifiedRelay({ persona, contacts }: OrderUnifiedRel
               <div
                 ref={agentTelemetryRef}
                 style={{ opacity: 0 }}
-                className="absolute inset-x-0 bottom-11 mx-auto flex max-w-5xl flex-col items-center justify-between gap-1.5 px-6 sm:bottom-13 md:flex-row md:gap-4"
+                className="container-content absolute inset-x-0 bottom-14 flex flex-col items-center justify-between gap-2 px-6 sm:bottom-16 md:flex-row md:gap-4 min-[1920px]:bottom-20"
               >
-                <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 font-mono text-[9px] tracking-[0.08em] sm:text-[10px]">
+                <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 font-mono type-mono-micro tracking-[0.08em]">
                   {dict.agentStage.telemetrySteps.map((step, idx) => (
-                    <span key={step} className="inline-flex items-center gap-2">
+                    <span key={step} className="inline-flex items-center gap-2.5">
                       <span
                         ref={(el) => {
                           telemetryItemRefs.current[idx] = el;
@@ -720,11 +720,11 @@ export default function OrderUnifiedRelay({ persona, contacts }: OrderUnifiedRel
                   ))}
                 </div>
 
-                <div className="inline-flex items-center gap-2 font-mono text-[9px] tracking-[0.09em] uppercase sm:text-[10px]">
+                <div className="inline-flex items-center gap-2 font-mono type-mono-micro tracking-[0.09em] uppercase">
                   <span
                     ref={telemetryDotRef}
                     aria-hidden="true"
-                    className="inline-block h-[4px] w-[4px] shrink-0 rounded-full transition-colors duration-200"
+                    className="inline-block h-[5px] w-[5px] shrink-0 rounded-full transition-colors duration-200 min-[1920px]:h-[6px] min-[1920px]:w-[6px]"
                     style={{ backgroundColor: 'var(--accent)' }}
                   />
                   <span ref={telemetryStatusRef} style={{ color: 'var(--text-secondary)' }} />
@@ -739,34 +739,34 @@ export default function OrderUnifiedRelay({ persona, contacts }: OrderUnifiedRel
           <section
             id="order-hardware"
             data-relay-scene="pc-assembly"
-            className="relative z-10 h-[430svh] w-full scroll-mt-12 md:h-[460svh]"
+            className="relative z-10 h-[430svh] w-full scroll-mt-16 md:h-[460svh]"
           >
             <div className="pointer-events-none sticky top-0 h-svh w-full overflow-hidden">
               <div
                 ref={hwHudRef}
                 style={{ opacity: 0 }}
-                className="absolute inset-x-0 top-16 flex flex-col items-center px-6 text-center will-change-transform sm:top-[76px]"
+                className="absolute inset-x-0 top-[calc(var(--nav-height)+16px)] flex flex-col items-center px-6 text-center will-change-transform"
               >
                 <p
-                  className="font-mono text-[10.5px] tracking-[0.18em] uppercase"
+                  className="font-mono type-mono-micro tracking-[0.18em] uppercase"
                   style={{ color: 'var(--accent)' }}
                 >
                   {dict.hardwareStage.eyebrow}
                 </p>
                 <h2
-                  className="mt-2 max-w-3xl text-[clamp(1.55rem,3.4vw,2.6rem)] font-semibold leading-[1.12] tracking-[-0.032em] text-balance"
+                  className="mt-2 max-w-4xl text-[clamp(1.625rem,1.2rem+1.3vw,3.25rem)] font-semibold leading-[1.12] tracking-[-0.032em] text-balance"
                   style={{ color: 'var(--text-primary)' }}
                 >
                   {lang === 'zh' ? tierHw.title_zh : tierHw.title_en}
                 </h2>
                 <p
-                  className="mt-2.5 max-w-2xl text-[12.5px] leading-[1.65] sm:text-[14px]"
+                  className="mt-2.5 max-w-3xl type-body-sm"
                   style={{ color: 'var(--text-secondary)' }}
                 >
                   {lang === 'zh' ? tierHw.summary_zh : tierHw.summary_en}
                 </p>
                 <p
-                  className="mt-2.5 hidden font-mono text-[10px] tracking-[0.1em] sm:block"
+                  className="mt-2.5 hidden font-mono type-mono-micro tracking-[0.08em] sm:block"
                   style={{ color: 'var(--text-tertiary)' }}
                 >
                   {tierHw.keywords.join('   ·   ')}
@@ -777,7 +777,7 @@ export default function OrderUnifiedRelay({ persona, contacts }: OrderUnifiedRel
               <p
                 ref={hwCaptionRef}
                 style={{ opacity: 0, color: 'var(--text-tertiary)' }}
-                className="absolute inset-x-0 bottom-12 px-6 text-center font-mono text-[10px] tracking-[0.1em] sm:bottom-14 sm:text-[11px]"
+                className="absolute inset-x-0 bottom-14 px-6 text-center font-mono type-zh-meta tracking-[0.06em] sm:bottom-16 min-[1920px]:bottom-20"
               />
             </div>
           </section>
@@ -788,7 +788,7 @@ export default function OrderUnifiedRelay({ persona, contacts }: OrderUnifiedRel
       <nav
         ref={rulerRef}
         aria-label={dict.relayRulerAria}
-        className="fixed right-6 bottom-5 z-20 hidden items-center gap-4 md:flex"
+        className="fixed right-6 bottom-5 z-20 hidden items-center gap-5 md:flex min-[1920px]:right-10 min-[1920px]:bottom-7 min-[1920px]:gap-6"
       >
         {dict.relayRuler.map((label, idx) => (
           <button
@@ -798,7 +798,7 @@ export default function OrderUnifiedRelay({ persona, contacts }: OrderUnifiedRel
             }}
             type="button"
             onClick={() => jumpToStage(idx)}
-            className="inline-flex cursor-pointer items-center gap-1.5 font-mono text-[9.5px] tracking-[0.12em] uppercase transition-colors hover:text-[var(--text-primary)]"
+            className="inline-flex cursor-pointer items-center gap-2 font-mono type-mono-micro font-medium tracking-[0.1em] uppercase transition-colors hover:text-[var(--text-primary)]"
             style={{
               color: idx === 0 ? 'var(--accent)' : 'var(--text-tertiary)',
             }}
@@ -807,7 +807,7 @@ export default function OrderUnifiedRelay({ persona, contacts }: OrderUnifiedRel
               ref={(el) => {
                 rulerDotRefs.current[idx] = el;
               }}
-              className="inline-block h-[4px] w-[4px] rounded-full transition-colors"
+              className="inline-block h-[5px] w-[5px] rounded-full transition-colors min-[1920px]:h-[6px] min-[1920px]:w-[6px]"
               style={{
                 backgroundColor: idx === 0 ? 'var(--accent)' : 'var(--anchor-dot)',
               }}

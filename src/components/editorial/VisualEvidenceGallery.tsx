@@ -55,7 +55,7 @@ function CompareVisualSlider({
           }}
         >
           <span
-            className="absolute top-1/2 left-1/2 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full font-mono text-[10px]"
+            className="absolute top-1/2 left-1/2 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full font-mono type-mono-micro"
             style={{
               backgroundColor: 'var(--bg-canvas)',
               color: 'var(--accent)',
@@ -68,7 +68,7 @@ function CompareVisualSlider({
 
         {/* Minimal corner labels (zero box clutter) */}
         <span
-          className="pointer-events-none absolute top-3 left-3 font-mono text-[10px] tracking-[0.1em] uppercase"
+          className="pointer-events-none absolute top-3 left-3 font-mono type-zh-meta tracking-[0.08em] uppercase"
           style={{
             color: '#F5F5F7',
             textShadow: '0 1px 8px rgba(0,0,0,0.85)',
@@ -77,7 +77,7 @@ function CompareVisualSlider({
           {item.beforeLabel[lang]}
         </span>
         <span
-          className="pointer-events-none absolute top-3 right-3 font-mono text-[10px] tracking-[0.1em] uppercase"
+          className="pointer-events-none absolute top-3 right-3 font-mono type-zh-meta tracking-[0.08em] uppercase"
           style={{
             color: '#F5F5F7',
             textShadow: '0 1px 8px rgba(0,0,0,0.85)',
@@ -100,7 +100,7 @@ function CompareVisualSlider({
 
       {item.caption && (
         <figcaption
-          className="mt-2.5 font-mono text-[10.5px] leading-relaxed tracking-[0.04em]"
+          className="mt-2.5 font-mono type-zh-meta leading-relaxed tracking-[0.03em]"
           style={{ color: 'var(--text-tertiary)' }}
         >
           {item.caption[lang]}
@@ -132,7 +132,7 @@ export default function VisualEvidenceGallery({
     <div className="space-y-8">
       {heading && (
         <p
-          className="font-mono text-[10px] tracking-[0.14em] uppercase"
+          className="font-mono type-zh-meta tracking-[0.12em] uppercase"
           style={{ color: 'var(--text-tertiary)' }}
         >
           {heading}
@@ -152,7 +152,7 @@ export default function VisualEvidenceGallery({
             />
             {item.caption && (
               <figcaption
-                className="mt-2.5 font-mono text-[10.5px] leading-relaxed tracking-[0.04em]"
+                className="mt-2.5 font-mono type-zh-meta leading-relaxed tracking-[0.03em]"
                 style={{ color: 'var(--text-tertiary)' }}
               >
                 {item.caption[lang]}

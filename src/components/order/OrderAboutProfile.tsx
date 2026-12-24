@@ -39,16 +39,16 @@ export default function OrderAboutProfile({ persona, contacts }: OrderAboutProfi
       id="order-profile"
       data-relay-scene="outro-settle"
       aria-labelledby="order-profile-heading"
-      className="relative z-10 scroll-mt-12"
+      className="relative z-10 scroll-mt-16"
     >
       {/* Single subtle horizontal hairline separator */}
       <div className="w-full" style={{ borderTop: '1px solid var(--hairline)' }} />
 
-      <div className="mx-auto max-w-5xl px-6 py-24 sm:px-10 sm:py-32">
+      <div className="container-content px-6 py-24 sm:px-10 sm:py-32 min-[1920px]:py-40">
         {/* Clean Section Opening (Hero manifesto & bio now live on Screen 00) */}
         <div>
           <p
-            className="font-mono text-[11px] tracking-[0.16em] uppercase"
+            className="font-mono type-zh-meta tracking-[0.14em] uppercase"
             style={{ color: 'var(--accent)' }}
           >
             {t.eyebrow}
@@ -56,7 +56,7 @@ export default function OrderAboutProfile({ persona, contacts }: OrderAboutProfi
 
           <h2
             id="order-profile-heading"
-            className="mt-3 text-[clamp(2rem,4.2vw,3.3rem)] font-semibold tracking-[-0.03em]"
+            className="mt-3 text-[clamp(2rem,1.5rem+1.5vw,3.75rem)] font-semibold tracking-[-0.03em]"
             style={{ color: 'var(--text-primary)' }}
           >
             {t.sectionTitle}
@@ -66,7 +66,7 @@ export default function OrderAboutProfile({ persona, contacts }: OrderAboutProfi
         {/* Block A: Structured Credentials & Coordinates (borderless hairline rows) */}
         <div className="mt-14 sm:mt-16">
           <p
-            className="mb-5 font-mono text-[10px] tracking-[0.16em] uppercase"
+            className="mb-5 font-mono type-zh-meta tracking-[0.14em] uppercase"
             style={{ color: 'var(--text-tertiary)' }}
           >
             {t.credentialsHeading}
@@ -76,24 +76,24 @@ export default function OrderAboutProfile({ persona, contacts }: OrderAboutProfi
             {t.credentials.map((row) => (
               <div
                 key={row.label}
-                className="grid grid-cols-1 gap-2 py-6 sm:grid-cols-12 sm:items-baseline sm:gap-6 sm:py-7"
+                className="grid grid-cols-1 gap-2 py-6 sm:grid-cols-12 sm:items-baseline sm:gap-6 sm:py-7 min-[1920px]:py-9"
                 style={{ borderBottom: '1px solid var(--hairline)' }}
               >
                 <dt
-                  className="font-mono text-[11px] tracking-[0.08em] uppercase sm:col-span-3"
+                  className="font-mono type-zh-meta tracking-[0.08em] uppercase sm:col-span-3"
                   style={{ color: 'var(--text-tertiary)' }}
                 >
                   {row.label}
                 </dt>
                 <dd className="sm:col-span-9">
                   <div
-                    className="text-base font-medium tracking-[-0.01em] sm:text-lg"
+                    className="text-lg font-medium tracking-[-0.01em] sm:text-xl min-[1920px]:text-2xl"
                     style={{ color: 'var(--text-primary)' }}
                   >
                     {row.primary}
                   </div>
                   <p
-                    className="mt-1.5 text-xs leading-relaxed sm:text-sm"
+                    className="mt-1.5 type-body-sm"
                     style={{ color: 'var(--text-secondary)' }}
                   >
                     {row.secondary}
@@ -107,13 +107,13 @@ export default function OrderAboutProfile({ persona, contacts }: OrderAboutProfi
         {/* Block C: 4-Column Borderless Capability Map */}
         <div className="mt-20 sm:mt-24">
           <p
-            className="mb-8 font-mono text-[10px] tracking-[0.16em] uppercase"
+            className="mb-8 font-mono type-zh-meta tracking-[0.14em] uppercase"
             style={{ color: 'var(--text-tertiary)' }}
           >
             {t.capabilitiesHeading}
           </p>
 
-          <div className="grid grid-cols-1 gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4 min-[1920px]:gap-x-12">
             {t.capabilities.map((cap) => (
               <div
                 key={cap.index}
@@ -121,22 +121,22 @@ export default function OrderAboutProfile({ persona, contacts }: OrderAboutProfi
                 style={{ borderTop: '1px solid var(--hairline)' }}
               >
                 <span
-                  className="font-mono text-[10px] tracking-[0.12em]"
+                  className="font-mono type-mono-micro tracking-[0.12em]"
                   style={{ color: 'var(--accent)' }}
                 >
                   {cap.index}
                 </span>
                 <h3
-                  className="mt-2 text-base font-semibold tracking-[-0.015em]"
+                  className="mt-2 text-lg font-semibold tracking-[-0.015em] min-[1920px]:text-xl"
                   style={{ color: 'var(--text-primary)' }}
                 >
                   {cap.title}
                 </h3>
-                <ul className="mt-4 space-y-2">
+                <ul className="mt-4 space-y-2.5">
                   {cap.items.map((item) => (
                     <li
                       key={item}
-                      className="text-[13px] leading-[1.6]"
+                      className="type-body-sm"
                       style={{ color: 'var(--text-secondary)' }}
                     >
                       {item}
@@ -151,11 +151,11 @@ export default function OrderAboutProfile({ persona, contacts }: OrderAboutProfi
         {/* Block D: Direct Contact Strip (auto-hides CV if empty) */}
         {(contacts.github || hasEmail || contacts.cvPdf) && (
           <div
-            className="mt-16 flex flex-wrap items-center gap-x-8 gap-y-4 pt-8 text-sm font-medium sm:mt-20"
+            className="mt-16 flex flex-wrap items-center gap-x-8 gap-y-4 pt-8 text-[15px] font-medium sm:mt-20 sm:text-base min-[1920px]:text-lg"
             style={{ borderTop: '1px solid var(--hairline)' }}
           >
             <span
-              className="font-mono text-[10px] tracking-[0.14em] uppercase"
+              className="font-mono type-zh-meta tracking-[0.12em] uppercase"
               style={{ color: 'var(--text-tertiary)' }}
             >
               {lang === 'zh' ? persona.identity.order.name_zh : persona.identity.order.name_en}
@@ -170,7 +170,7 @@ export default function OrderAboutProfile({ persona, contacts }: OrderAboutProfi
                 style={{ color: 'var(--text-primary)' }}
               >
                 <span>{githubDisplay || t.contactStrip.githubLabel}</span>
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                <ArrowUpRight className="h-4 w-4 min-[1920px]:h-[18px] min-[1920px]:w-[18px]" aria-hidden="true" />
               </a>
             )}
 
@@ -182,15 +182,15 @@ export default function OrderAboutProfile({ persona, contacts }: OrderAboutProfi
                 style={{ color: copied ? 'var(--accent)' : 'var(--text-primary)' }}
               >
                 {copied ? (
-                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Check className="h-4 w-4 min-[1920px]:h-[18px] min-[1920px]:w-[18px]" aria-hidden="true" />
                 ) : (
-                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Copy className="h-4 w-4 min-[1920px]:h-[18px] min-[1920px]:w-[18px]" aria-hidden="true" />
                 )}
                 <span>{clientEmail || orderDict.hero.copyEmailLabel}</span>
                 {copied && (
                   <span
                     aria-hidden="true"
-                    className="ml-1 font-mono text-[10px] tracking-[0.06em]"
+                    className="ml-1 font-mono type-zh-meta tracking-[0.04em]"
                     style={{ color: 'var(--accent)' }}
                   >
                     {t.contactStrip.copiedLabel}
@@ -207,9 +207,9 @@ export default function OrderAboutProfile({ persona, contacts }: OrderAboutProfi
                 className="editorial-link"
                 style={{ color: 'var(--text-secondary)' }}
               >
-                <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                <FileText className="h-4 w-4 min-[1920px]:h-[18px] min-[1920px]:w-[18px]" aria-hidden="true" />
                 <span>{t.contactStrip.cvLabel}</span>
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                <ArrowUpRight className="h-4 w-4 min-[1920px]:h-[18px] min-[1920px]:w-[18px]" aria-hidden="true" />
               </a>
             )}
           </div>

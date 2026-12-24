@@ -20,8 +20,8 @@ export const MAX_DELTA_TIME_SEC = 0.05;
 export const DEFAULT_SCROLL_LAMBDA = 8.5;
 export const NAV_BOOST_SCROLL_LAMBDA = 22.0;
 export const POINTER_LAMBDA = 7.2;
-/** Cap total 2D canvas backing-store pixels (~4.2 MP / ~16.8 MB) to avoid ProMotion/HiDPI memory pressure */
-export const MAX_CANVAS_PIXELS = 4_200_000;
+/** Cap total 2D canvas backing-store pixels (~8.5 MP) so 2560x1440@1.5 (3840x2160 native 4K = 8.29MP) renders razor-sharp */
+export const MAX_CANVAS_PIXELS = 8_500_000;
 const IDLE_STREAK_THRESHOLD = 30;
 const IDLE_FRAME_INTERVAL_MS = 1000 / 24;
 
@@ -151,7 +151,6 @@ export class RelayDirector {
 
   private w = 1;
   private h = 1;
-  private dpr = 1;
   private idleTime = 0;
   private fanTime = 0;
   private rafId = 0;
@@ -376,8 +375,10 @@ export class RelayDirector {
         const dpBox = entry.devicePixelContentBoxSize?.[0];
         const nextCssW = Math.max(1, Math.round(entry.contentRect.width || this.canvas.clientWidth || window.innerWidth));
         const nextCssH = Math.max(1, Math.round(entry.contentRect.height || this.canvas.clientHeight || window.innerHeight));
-        const observedDpr =
-          dpBox && nextCssW > 0 ? dpBox.inlineSize / nextCssW : window.devicePixelRatio || 1;
+        const rawDpr = window.devicePixelRatio || 1;
+        const boxDpr = dpBox && nextCssW > 0 ? dpBox.inlineSize / nextCssW : rawDpr;
+        // Prefer exact devicePixelRatio when close to avoid 1px rounding drift (e.g. 1.50019)
+        const observedDpr = Math.abs(boxDpr - rawDpr) < 0.02 ? rawDpr : boxDpr;
         this.resize(false, nextCssW, nextCssH, observedDpr);
         this.timeline.measureFromDOM(this.root, this.h);
         this.measureTopNavSections();
@@ -398,7 +399,28 @@ export class RelayDirector {
           if (!entry) return;
           const offscreen = !entry.isIntersecting;
           this.isTracksOffscreen = offscreen;
-          if (!offscreen) {
+          if (offscreen) {
+            // If user scrolled rapidly past the tracks into the reading zone (#order-index/#order-connect),
+            // clear any stale PC/callout frame and hide the stage ruler immediately instead of freezing it.
+            const liveSnap = this.timeline.evaluate(window.scrollY);
+            if (liveSnap.isPastEnd || window.scrollY > liveSnap.maxY - this.h * 0.25) {
+              this.damping.syncImmediate(window.scrollY, true);
+              this.ctx.clearRect(0, 0, this.w, this.h);
+              const hud = this.getHudBindings?.();
+              if (hud) {
+                const { isDark, lang } = this.getSiteState();
+                this.syncAllHuds(
+                  liveSnap,
+                  0.016,
+                  createThemePalette(isDark),
+                  lang,
+                  true,
+                  hud,
+                  true,
+                );
+              }
+            }
+          } else {
             this.lastNow = performance.now();
             this.ensureRunning();
           }
@@ -530,14 +552,13 @@ export class RelayDirector {
 
     this.w = nextW;
     this.h = nextH;
-    this.dpr = nextDpr;
 
     // Avoid redundant backing-store reallocation & canvas clear when physical dimensions match
     if (this.canvas.width !== backingW || this.canvas.height !== backingH) {
       this.canvas.width = backingW;
       this.canvas.height = backingH;
     }
-    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.ctx.setTransform(backingW / nextW, 0, 0, backingH / nextH, 0, 0);
   }
 
   private measureTopNavSections(): void {
@@ -900,7 +921,7 @@ export function renderStaticRelayFrame(
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.setTransform(backingW / w, 0, 0, backingH / h, 0, 0);
   ctx.clearRect(0, 0, w, h);
 
   const targetIdx = plugins.findIndex((p) => p.id === targetSceneId);

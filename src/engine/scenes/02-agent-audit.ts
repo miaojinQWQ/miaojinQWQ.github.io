@@ -10,6 +10,7 @@ import {
   easeInOutCubic,
   easeOutCubic,
   evalCubicBezier3D,
+  getCanvasMonoFontSize,
   lerp,
   project3D,
   smoothstep,
@@ -180,7 +181,8 @@ export function computeAgentStageCamera(
   const targetFracH = isMobile ? 0.40 : 0.52;
   const scaleByW = (w * targetFracW) / (548 * k0);
   const scaleByH = (h * targetFracH) / (248 * k0);
-  const stageScale = clamp(Math.min(scaleByW, scaleByH), 0.45, 1.56);
+  const maxScale = w >= 1600 ? lerp(1.6, 2.5, smoothstep(1600, 2560, w)) : 1.56;
+  const stageScale = clamp(Math.min(scaleByW, scaleByH), 0.45, maxScale);
 
   return {
     cx: w * 0.5,
@@ -257,6 +259,12 @@ export const agentAuditScene: RelayScenePlugin = {
     const isNarrow = w < 640;
     const dict = getDictionary(lang).order.agentStage;
     const stageScale = baseCam.scale;
+    const monoFontPx = getCanvasMonoFontSize(w);
+    const monoFont = `600 ${monoFontPx}px "JetBrains Mono", ui-monospace, monospace`;
+    const clampCenterX = (rawX: number, label: string, edgePad = 16): number => {
+      const halfW = ctx.measureText(label).width * 0.5;
+      return clamp(rawX, edgePad + halfW, Math.max(edgePad + halfW, w - edgePad - halfW));
+    };
 
     handoff.activeAnchor3D = CPU_WORLD_POS;
     handoff.activeScreenAnchor = cpuHandoff.screenAnchor;
@@ -569,13 +577,11 @@ export const agentAuditScene: RelayScenePlugin = {
         }
 
         ctx.save();
-        ctx.font = isNarrow
-          ? '600 8px "JetBrains Mono", ui-monospace, monospace'
-          : '600 9.5px "JetBrains Mono", ui-monospace, monospace';
+        ctx.font = monoFont;
         ctx.textAlign = 'center';
         ctx.fillStyle = specFreezeP > 0.5 ? palette.accent : palette.textMuted;
         const triadLbl = specFreezeP > 0.5 ? dict.specFreezeTag : dict.local;
-        const clampedTriadX = isNarrow ? Math.max(66, triadPt.x) : triadPt.x;
+        const clampedTriadX = clampCenterX(triadPt.x, triadLbl);
         ctx.fillText(triadLbl, clampedTriadX, triadPt.y + 68 * retreatCam.scale);
         ctx.restore();
       }
@@ -596,16 +602,11 @@ export const agentAuditScene: RelayScenePlugin = {
 
         const labelText = isNarrow ? dict.triadNodesShort[idx] : dict.triadNodes[idx];
         ctx.save();
-        ctx.font = isNarrow
-          ? '600 7.5px "JetBrains Mono", ui-monospace, monospace'
-          : '600 8.5px "JetBrains Mono", ui-monospace, monospace';
+        ctx.font = monoFont;
         ctx.textAlign = orb.labelAlign;
         ctx.fillStyle = idx === 0 && specFreezeP > 0.45 ? palette.accent : palette.textMuted;
-        const lx = clamp(
-          pt.x + orb.labelOff[0] * retreatCam.scale,
-          isNarrow ? 26 : 48,
-          w - 26,
-        );
+        const rawLx = pt.x + orb.labelOff[0] * retreatCam.scale;
+        const lx = clampCenterX(rawLx, labelText);
         const ly = pt.y + orb.labelOff[1] * retreatCam.scale;
         ctx.fillText(labelText, lx, ly);
         ctx.restore();
@@ -706,12 +707,14 @@ export const agentAuditScene: RelayScenePlugin = {
         const gLbl = project3D([GUARD_X, 58, -28], retreatCam);
         if (gLbl) {
           ctx.save();
-          ctx.font = isNarrow
-            ? '600 7.5px "JetBrains Mono", ui-monospace, monospace'
-            : '600 8.8px "JetBrains Mono", ui-monospace, monospace';
+          ctx.font = monoFont;
           ctx.textAlign = 'center';
           ctx.fillStyle = guardLit ? palette.accent : palette.textMuted;
-          ctx.fillText(dict.guardLabel, gLbl.x, gLbl.y + (isNarrow ? 12 : 16) * retreatCam.scale);
+          ctx.fillText(
+            dict.guardLabel,
+            clampCenterX(gLbl.x, dict.guardLabel),
+            gLbl.y + (isNarrow ? 14 : 18) * retreatCam.scale,
+          );
           ctx.restore();
         }
       }
@@ -827,7 +830,7 @@ export const agentAuditScene: RelayScenePlugin = {
         });
 
         const isElevated = gi % 2 === 1;
-        const hdrZ = isElevated ? 89 : 73;
+        const hdrZ = isNarrow ? 70 + (gi % 3) * 18 : isElevated ? 92 : 74;
         drawLine3D(
           ctx,
           retreatCam,
@@ -840,9 +843,7 @@ export const agentAuditScene: RelayScenePlugin = {
         const hdr = project3D([gx, 0, hdrZ], retreatCam);
         if (hdr) {
           ctx.save();
-          ctx.font = isNarrow
-            ? '600 7.2px "JetBrains Mono", ui-monospace, monospace'
-            : '600 8.6px "JetBrains Mono", ui-monospace, monospace';
+          ctx.font = monoFont;
           ctx.textAlign = 'center';
           ctx.fillStyle =
             gateAlertHard || gateAlertWarn
@@ -850,7 +851,7 @@ export const agentAuditScene: RelayScenePlugin = {
               : gatePass
                 ? palette.accent
                 : palette.textMuted;
-          ctx.fillText(dict.gates[gi], hdr.x, hdr.y);
+          ctx.fillText(dict.gates[gi], clampCenterX(hdr.x, dict.gates[gi]), hdr.y);
           ctx.restore();
         }
       });
@@ -906,22 +907,20 @@ export const agentAuditScene: RelayScenePlugin = {
 
         const defectFoot = project3D([GATE_XS[3], 62, -26], retreatCam);
         if (defectFoot) {
-          const tagY = defectFoot.y + (isNarrow ? 15 : 19) * retreatCam.scale;
-          const tagX = clamp(defectFoot.x, isNarrow ? 104 : 175, w - (isNarrow ? 104 : 175));
+          const tagY = defectFoot.y + (isNarrow ? 18 : 22) * retreatCam.scale;
+          const defectText = isNarrow ? dict.defectTagShort : dict.defectTag;
           ctx.save();
           ctx.strokeStyle = palette.dangerSoft;
           ctx.lineWidth = 0.85;
           ctx.beginPath();
           ctx.moveTo(defectFoot.x, defectFoot.y + 2);
-          ctx.lineTo(defectFoot.x, tagY - 9);
+          ctx.lineTo(defectFoot.x, tagY - 12);
           ctx.stroke();
 
-          ctx.font = isNarrow
-            ? '600 7.5px "JetBrains Mono", ui-monospace, monospace'
-            : '600 9px "JetBrains Mono", ui-monospace, monospace';
+          ctx.font = monoFont;
           ctx.textAlign = 'center';
           ctx.fillStyle = palette.danger;
-          ctx.fillText(isNarrow ? dict.defectTagShort : dict.defectTag, tagX, tagY);
+          ctx.fillText(defectText, clampCenterX(defectFoot.x, defectText), tagY);
           ctx.restore();
         }
         ctx.restore();
@@ -971,20 +970,18 @@ export const agentAuditScene: RelayScenePlugin = {
 
         const verFoot = project3D([GATE_XS[4], 62, -26], retreatCam);
         if (verFoot) {
-          const vTagY = verFoot.y + (isNarrow ? 15 : 19) * retreatCam.scale;
+          const vTagY = verFoot.y + (isNarrow ? 18 : 22) * retreatCam.scale;
           ctx.strokeStyle = palette.accentSoft;
           ctx.lineWidth = 0.85;
           ctx.beginPath();
           ctx.moveTo(verFoot.x, verFoot.y + 2);
-          ctx.lineTo(verFoot.x, vTagY - 9);
+          ctx.lineTo(verFoot.x, vTagY - 12);
           ctx.stroke();
 
-          ctx.font = isNarrow
-            ? '600 8px "JetBrains Mono", ui-monospace, monospace'
-            : '600 9.5px "JetBrains Mono", ui-monospace, monospace';
+          ctx.font = monoFont;
           ctx.textAlign = 'center';
           ctx.fillStyle = palette.accent;
-          ctx.fillText(dict.verifiedTag, verFoot.x, vTagY);
+          ctx.fillText(dict.verifiedTag, clampCenterX(verFoot.x, dict.verifiedTag), vTagY);
         }
         ctx.restore();
       }
@@ -1009,10 +1006,14 @@ export const agentAuditScene: RelayScenePlugin = {
           ctx.arc(crestPt.x, crestPt.y, 2.0, 0, Math.PI * 2);
           ctx.fill();
 
-          ctx.font = '600 8.2px "JetBrains Mono", ui-monospace, monospace';
+          ctx.font = monoFont;
           ctx.textAlign = 'center';
           ctx.fillStyle = palette.textMuted;
-          ctx.fillText(dict.arbitrationTag, crestPt.x, crestPt.y - 10);
+          ctx.fillText(
+            dict.arbitrationTag,
+            clampCenterX(crestPt.x, dict.arbitrationTag),
+            crestPt.y - 12,
+          );
         }
         ctx.restore();
       }
@@ -1067,21 +1068,23 @@ export const agentAuditScene: RelayScenePlugin = {
         if (lblPt) {
           ctx.save();
           ctx.globalAlpha = frameReveal * cpuLabelFade;
-          ctx.font = isNarrow
-            ? '600 8px "JetBrains Mono", ui-monospace, monospace'
-            : '600 9.5px "JetBrains Mono", ui-monospace, monospace';
+          ctx.font = monoFont;
           ctx.fillStyle = cpuWaveP > 0.45 ? palette.accent : palette.textMuted;
           if (isNarrow) {
-            const rx = Math.min(w - 14, lblPt.x + 28);
+            const rx = Math.min(w - 16, lblPt.x + 28);
             const parts = dict.hpc.split('·').map((seg) => seg.trim());
             ctx.textAlign = 'right';
-            ctx.fillText(parts[0] ?? dict.hpc, rx, lblPt.y + 15 * stageScale);
+            ctx.fillText(parts[0] ?? dict.hpc, rx, lblPt.y + 18 * stageScale);
             if (parts[1]) {
-              ctx.fillText(parts[1], rx, lblPt.y + 15 * stageScale + 11);
+              ctx.fillText(parts[1], rx, lblPt.y + 18 * stageScale + 16);
             }
           } else {
             ctx.textAlign = 'center';
-            ctx.fillText(dict.hpc, lblPt.x, lblPt.y + 18 * stageScale);
+            ctx.fillText(
+              dict.hpc,
+              clampCenterX(lblPt.x, dict.hpc),
+              lblPt.y + 20 * stageScale,
+            );
           }
           ctx.restore();
         }

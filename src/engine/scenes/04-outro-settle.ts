@@ -1,6 +1,5 @@
 import {
   type Camera3D,
-  clamp,
   easeInOutCubic,
   lerp,
   project3D,
@@ -14,7 +13,10 @@ import type {
   RelayScenePlugin,
   SceneTimelineState,
 } from '../core/types';
-import { drawAssembledWorkstation3D } from '../primitives/atx-workstation';
+import {
+  computeWorkstationCadScale,
+  drawAssembledWorkstation3D,
+} from '../primitives/atx-workstation';
 
 // Matches exact Scene 03 -> Scene 04 HUD/callout crossfade proportion (0.40 / 0.98)
 const OUTRO_TAIL_SCALE = 0.40 / 0.98;
@@ -50,13 +52,7 @@ export const outroSettleScene: RelayScenePlugin = {
     if (exitAlpha <= 0.005) return;
 
     const isMobile = w < 640;
-    const isTablet = w >= 640 && w < 1024;
-    const fallbackCadScale =
-      clamp(
-        Math.min(w / (isMobile ? 770 : isTablet ? 760 : 880), h / (isMobile ? 740 : 660)),
-        isMobile ? 0.37 : 0.62,
-        0.94,
-      ) * 1.18;
+    const fallbackCadScale = computeWorkstationCadScale(w, h) * 1.18;
 
     const base = handoff.pcAssembly;
     const baseCam: Camera3D = base?.cam ?? {

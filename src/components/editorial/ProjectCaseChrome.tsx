@@ -23,14 +23,14 @@ export function ProjectCaseHeader({ project, fallbackGithub }: ProjectCaseHeader
     <header className="pb-12 sm:pb-16">
       <a
         href="/#order-index"
-        className="editorial-link font-mono text-[11px] tracking-[0.1em] uppercase"
+        className="editorial-link font-mono type-zh-meta tracking-[0.08em] uppercase"
         style={{ color: 'var(--text-tertiary)' }}
       >
-        <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         <span>{labels.backToProjects}</span>
       </a>
 
-      <div className="mt-10 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono text-[11px] tracking-[0.12em] uppercase">
+      <div className="mt-10 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono type-zh-meta tracking-[0.1em] uppercase">
         <span style={{ color: 'var(--accent)' }}>{project.indexTag[lang]}</span>
         <span aria-hidden="true" style={{ color: 'var(--text-tertiary)' }}>
           ·
@@ -39,14 +39,14 @@ export function ProjectCaseHeader({ project, fallbackGithub }: ProjectCaseHeader
       </div>
 
       <h1
-        className="mt-4 max-w-4xl text-[clamp(2rem,4.6vw,3.4rem)] font-semibold leading-[1.12] tracking-[-0.032em] text-balance"
+        className="mt-4 max-w-4xl text-[clamp(2rem,1.5rem+1.8vw,3.75rem)] font-semibold leading-[1.12] tracking-[-0.032em] text-balance"
         style={{ color: 'var(--text-primary)' }}
       >
         {project.title[lang]}
       </h1>
 
       <p
-        className="mt-6 max-w-3xl text-base leading-[1.8] sm:text-lg"
+        className="mt-6 max-w-3xl type-body"
         style={{ color: 'var(--text-secondary)' }}
       >
         {project.summary[lang]}
@@ -54,7 +54,7 @@ export function ProjectCaseHeader({ project, fallbackGithub }: ProjectCaseHeader
 
       <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
         <p
-          className="font-mono text-[11px] tracking-[0.06em]"
+          className="font-mono type-mono-micro tracking-[0.06em]"
           style={{ color: 'var(--text-primary)' }}
         >
           {project.stack.join('   ·   ')}
@@ -65,11 +65,11 @@ export function ProjectCaseHeader({ project, fallbackGithub }: ProjectCaseHeader
             href={repoHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="editorial-link text-xs font-medium"
+            className="editorial-link text-sm font-medium"
             style={{ color: 'var(--accent)' }}
           >
             <span>{labels.repoLink}</span>
-            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
           </a>
         )}
       </div>
@@ -81,13 +81,13 @@ export function ProjectCaseHeader({ project, fallbackGithub }: ProjectCaseHeader
       >
         <div>
           <p
-            className="font-mono text-[10px] tracking-[0.14em] uppercase"
+            className="font-mono type-zh-meta tracking-[0.12em] uppercase"
             style={{ color: 'var(--text-tertiary)' }}
           >
             {labels.context}
           </p>
           <p
-            className="mt-2.5 text-sm leading-[1.8]"
+            className="mt-2.5 type-body-sm !leading-[1.78]"
             style={{ color: 'var(--text-secondary)' }}
           >
             {project.details.context[lang]}
@@ -96,13 +96,13 @@ export function ProjectCaseHeader({ project, fallbackGithub }: ProjectCaseHeader
 
         <div>
           <p
-            className="font-mono text-[10px] tracking-[0.14em] uppercase"
+            className="font-mono type-zh-meta tracking-[0.12em] uppercase"
             style={{ color: 'var(--text-tertiary)' }}
           >
             {labels.architecture}
           </p>
           <p
-            className="mt-2.5 text-sm leading-[1.8]"
+            className="mt-2.5 type-body-sm !leading-[1.78]"
             style={{ color: 'var(--text-secondary)' }}
           >
             {project.details.architecture[lang]}
@@ -111,13 +111,13 @@ export function ProjectCaseHeader({ project, fallbackGithub }: ProjectCaseHeader
 
         <div>
           <p
-            className="font-mono text-[10px] tracking-[0.14em] uppercase"
+            className="font-mono type-zh-meta tracking-[0.12em] uppercase"
             style={{ color: 'var(--text-tertiary)' }}
           >
             {labels.methodology}
           </p>
           <p
-            className="mt-2.5 text-sm leading-[1.8]"
+            className="mt-2.5 type-body-sm !leading-[1.78]"
             style={{ color: 'var(--text-secondary)' }}
           >
             {project.details.methodology[lang]}
@@ -126,13 +126,13 @@ export function ProjectCaseHeader({ project, fallbackGithub }: ProjectCaseHeader
 
         <div>
           <p
-            className="font-mono text-[10px] tracking-[0.14em] uppercase"
+            className="font-mono type-zh-meta tracking-[0.12em] uppercase"
             style={{ color: 'var(--text-tertiary)' }}
           >
             {labels.deliverable}
           </p>
           <p
-            className="mt-2.5 text-sm leading-[1.8]"
+            className="mt-2.5 type-body-sm !leading-[1.78]"
             style={{ color: 'var(--text-secondary)' }}
           >
             {project.details.deliverable[lang]}
@@ -149,20 +149,20 @@ export function ProjectCaseHeader({ project, fallbackGithub }: ProjectCaseHeader
               >
                 <div className="flex items-baseline gap-2.5">
                   <span
-                    className="font-mono text-[10px] tracking-[0.12em]"
+                    className="font-mono type-mono-micro tracking-[0.1em]"
                     style={{ color: 'var(--accent)' }}
                   >
                     {stage.step}
                   </span>
                   <span
-                    className="text-sm font-medium tracking-[-0.01em]"
+                    className="text-[15px] font-medium tracking-[-0.01em] min-[1920px]:text-[17px]"
                     style={{ color: 'var(--text-primary)' }}
                   >
                     {stage.title[lang]}
                   </span>
                 </div>
                 <p
-                  className="mt-1.5 text-xs leading-[1.75]"
+                  className="mt-1.5 type-body-sm"
                   style={{ color: 'var(--text-secondary)' }}
                 >
                   {stage.detail[lang]}
@@ -209,14 +209,14 @@ export function ProjectCaseFooter({
         {prev && (
           <a href={`/projects/${prev.slug}`} className="group block text-left">
             <span
-              className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.14em] uppercase"
+              className="inline-flex items-center gap-1.5 font-mono type-zh-meta tracking-[0.12em] uppercase"
               style={{ color: 'var(--text-tertiary)' }}
             >
-              <ArrowLeft className="h-3 w-3" aria-hidden="true" />
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{labels.prevProject}</span>
             </span>
             <span
-              className="mt-2 block text-base font-medium tracking-[-0.015em] transition-opacity group-hover:opacity-75"
+              className="mt-2 block text-lg font-medium tracking-[-0.015em] transition-opacity group-hover:opacity-75"
               style={{ color: 'var(--text-primary)' }}
             >
               {prev.title[lang]}
@@ -229,14 +229,14 @@ export function ProjectCaseFooter({
         {next && (
           <a href={`/projects/${next.slug}`} className="group block sm:text-right">
             <span
-              className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.14em] uppercase"
+              className="inline-flex items-center gap-1.5 font-mono type-zh-meta tracking-[0.12em] uppercase"
               style={{ color: 'var(--text-tertiary)' }}
             >
               <span>{labels.nextProject}</span>
-              <ArrowRight className="h-3 w-3" aria-hidden="true" />
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
             <span
-              className="mt-2 block text-base font-medium tracking-[-0.015em] transition-opacity group-hover:opacity-75"
+              className="mt-2 block text-lg font-medium tracking-[-0.015em] transition-opacity group-hover:opacity-75"
               style={{ color: 'var(--text-primary)' }}
             >
               {next.title[lang]}

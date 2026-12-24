@@ -69,7 +69,7 @@ export default function SandboxExperience({
             {/* Quiet English-chrome note when user switches language to EN */}
             <div className="min-h-5">
               {lang === 'en' && (
-                <p className="font-mono text-[10px] tracking-[0.06em] text-white/60">
+                <p className="font-mono type-zh-meta tracking-[0.06em] text-white/65">
                   {aetherDict.englishNotice}
                 </p>
               )}
@@ -88,7 +88,7 @@ export default function SandboxExperience({
               ) : isDev ? (
                 <p className="mt-6 max-w-md text-sm italic text-amber-100/75">
                   {extractTodoHint(tagline)}
-                  <span className="ml-2 font-mono text-[10px] not-italic tracking-[0.08em] text-amber-200/55 uppercase">
+                  <span className="ml-2 font-mono type-mono-micro not-italic tracking-[0.08em] text-amber-200/70 uppercase">
                     DEV
                   </span>
                 </p>
@@ -97,7 +97,7 @@ export default function SandboxExperience({
               <button
                 type="button"
                 onClick={scrollToFilmstrip}
-                className="mt-12 inline-flex cursor-pointer items-center gap-2 font-mono text-[11px] tracking-[0.14em] text-white/70 transition-opacity hover:text-white"
+                className="mt-12 inline-flex cursor-pointer items-center gap-2 font-mono type-zh-meta tracking-[0.12em] text-white/75 transition-opacity hover:text-white"
               >
                 <span>{aetherDict.scrollCue}</span>
                 <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
@@ -117,7 +117,7 @@ export default function SandboxExperience({
                     className="h-3.5 w-3.5 shrink-0 text-pink-200/90"
                     aria-hidden="true"
                   />
-                  <span className="hidden font-mono text-[10px] tracking-[0.14em] text-white/50 sm:inline">
+                  <span className="hidden font-mono type-mono-micro tracking-[0.12em] text-white/65 sm:inline">
                     {aetherDict.musicPrefix}
                   </span>
                   <span className="truncate font-medium tracking-[0.01em]">{activeTrack}</span>
@@ -129,7 +129,7 @@ export default function SandboxExperience({
                 </button>
               )}
 
-              <p className="font-mono text-[10px] tracking-[0.08em] text-white/50">
+              <p className="font-mono type-mono-micro tracking-[0.08em] text-white/65">
                 {music.featured_artists.join('  ·  ')}
               </p>
             </div>

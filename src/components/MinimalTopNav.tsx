@@ -30,8 +30,7 @@ function GithubGlyph() {
   return (
     <svg
       viewBox="0 0 24 24"
-      width="14"
-      height="14"
+      className="h-4 w-4 min-[1920px]:h-[18px] min-[1920px]:w-[18px]"
       fill="currentColor"
       aria-hidden="true"
     >
@@ -96,23 +95,23 @@ export default function MinimalTopNav({
   const brandLabel = isOrder ? (lang === 'zh' ? '邓成淦' : 'Chenggan Deng') : 'AETHER';
 
   return (
-    <header className="minimal-topnav fixed inset-x-0 top-0 z-40 h-12 w-full">
+    <header className="minimal-topnav fixed inset-x-0 top-0 z-40 h-[var(--nav-height)] w-full">
       <nav
         aria-label={t.navAria}
-        className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-8"
+        className="container-wide flex h-full items-center justify-between gap-4 px-5 sm:px-8 lg:px-12"
       >
         {/* Left: Minimal Wordmark */}
         <a
           href="/"
           onClick={handleBrandClick}
-          className="whitespace-nowrap text-[13px] font-medium tracking-[-0.01em] transition-colors hover:text-[var(--accent)]"
+          className="whitespace-nowrap text-[15px] font-medium tracking-[-0.01em] transition-colors hover:text-[var(--accent)] lg:text-[16px] min-[1920px]:text-[17px]"
           style={{ color: 'var(--text-primary)' }}
         >
           {brandLabel}
         </a>
 
         {/* Center: Clean Semantic Section Anchor Links (Desktop & Tablet >= 768px) */}
-        <div className="hidden items-center gap-6 md:flex lg:gap-7">
+        <div className="hidden items-center gap-6 md:flex lg:gap-8 min-[1920px]:gap-10">
           {navLinks.map((item) => {
             const isActive = isOrder && !isNotesRoute && activeNavId === item.id;
             return (
@@ -121,7 +120,7 @@ export default function MinimalTopNav({
                 href={`/#${item.id}`}
                 aria-current={isActive ? 'location' : undefined}
                 onClick={(e) => handleSectionLinkClick(e, item.id)}
-                className="whitespace-nowrap text-[11.5px] tracking-[0.02em] transition-colors hover:text-[var(--text-primary)]"
+                className="whitespace-nowrap text-[14px] tracking-[0.02em] transition-colors hover:text-[var(--text-primary)] xl:text-[14.5px] min-[1920px]:text-[15.5px]"
                 style={{
                   color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
                 }}
@@ -135,7 +134,7 @@ export default function MinimalTopNav({
             <a
               href="/notes"
               aria-current={isNotesRoute ? 'page' : undefined}
-              className="whitespace-nowrap text-[11.5px] tracking-[0.02em] transition-colors hover:text-[var(--text-primary)]"
+              className="whitespace-nowrap text-[14px] tracking-[0.02em] transition-colors hover:text-[var(--text-primary)] xl:text-[14.5px] min-[1920px]:text-[15.5px]"
               style={{
                 color: isNotesRoute ? 'var(--accent)' : 'var(--text-secondary)',
               }}
@@ -146,7 +145,7 @@ export default function MinimalTopNav({
         </div>
 
         {/* Right: Restrained Profile Links + Utilities (+ Mobile Directory Trigger) */}
-        <div className="flex shrink-0 items-center gap-3.5 sm:gap-4">
+        <div className="flex shrink-0 items-center gap-3.5 sm:gap-4 min-[1920px]:gap-5">
           {isOrder && contacts?.github && (
             <a
               href={contacts.github}
@@ -173,9 +172,9 @@ export default function MinimalTopNav({
               }}
             >
               {copied ? (
-                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                <Check className="h-4 w-4 min-[1920px]:h-[18px] min-[1920px]:w-[18px]" aria-hidden="true" />
               ) : (
-                <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                <Mail className="h-4 w-4 min-[1920px]:h-[18px] min-[1920px]:w-[18px]" aria-hidden="true" />
               )}
             </button>
           )}
@@ -189,9 +188,9 @@ export default function MinimalTopNav({
               style={{ color: 'var(--text-secondary)' }}
             >
               {isDark ? (
-                <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+                <Sun className="h-4 w-4 min-[1920px]:h-[18px] min-[1920px]:w-[18px]" aria-hidden="true" />
               ) : (
-                <Moon className="h-3.5 w-3.5" aria-hidden="true" />
+                <Moon className="h-4 w-4 min-[1920px]:h-[18px] min-[1920px]:w-[18px]" aria-hidden="true" />
               )}
             </button>
           )}
@@ -200,7 +199,7 @@ export default function MinimalTopNav({
             type="button"
             aria-label={t.langAria}
             onClick={() => setLang(lang === 'zh' ? 'en' : 'zh')}
-            className="cursor-pointer font-mono text-[11px] tracking-[0.04em] whitespace-nowrap transition-colors"
+            className="cursor-pointer font-mono type-zh-meta tracking-[0.04em] whitespace-nowrap transition-colors"
             style={{ color: 'var(--text-secondary)' }}
           >
             <span
@@ -227,14 +226,14 @@ export default function MinimalTopNav({
             className="inline-flex cursor-pointer items-center transition-colors hover:text-[var(--text-primary)] md:hidden"
             style={{ color: 'var(--text-secondary)' }}
           >
-            <Menu className="h-4 w-4" aria-hidden="true" />
+            <Menu className="h-[18px] w-[18px]" aria-hidden="true" />
           </button>
 
           <button
             type="button"
             aria-label={t.cmdAria}
             onClick={() => openCommandPalette()}
-            className="hidden cursor-pointer font-mono text-[11px] tracking-[0.04em] whitespace-nowrap transition-colors hover:text-[var(--text-primary)] lg:inline-flex"
+            className="hidden cursor-pointer font-mono type-zh-meta tracking-[0.04em] whitespace-nowrap transition-colors hover:text-[var(--text-primary)] lg:inline-flex"
             style={{ color: 'var(--text-secondary)' }}
           >
             ⌘K
@@ -246,7 +245,7 @@ export default function MinimalTopNav({
               type="button"
               aria-label={isOrder ? t.enterAetherAria : t.enterOrderAria}
               onClick={(e) => setMode(isOrder ? 'aether' : 'order', { x: e.clientX, y: e.clientY })}
-              className="group inline-flex cursor-pointer items-center gap-2 whitespace-nowrap font-mono text-[11px] font-medium tracking-[0.12em] uppercase transition-colors hover:text-[var(--accent)]"
+              className="group inline-flex cursor-pointer items-center gap-2 whitespace-nowrap font-mono type-zh-meta font-medium tracking-[0.12em] uppercase transition-colors hover:text-[var(--accent)]"
               style={{ color: 'var(--text-primary)' }}
             >
               <span className="phase-orb" aria-hidden="true">

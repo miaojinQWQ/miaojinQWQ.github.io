@@ -52,7 +52,7 @@ export default function ArticleToc({ headings }: ArticleTocProps) {
     >
       <div className="sticky top-24">
         <p
-          className="font-mono text-[10px] tracking-[0.16em] uppercase"
+          className="font-mono type-zh-meta tracking-[0.12em] uppercase"
           style={{ color: 'var(--text-tertiary)' }}
         >
           {t.tocTitle}
@@ -78,10 +78,9 @@ export default function ArticleToc({ headings }: ArticleTocProps) {
                   <a
                     href={`#${item.slug}`}
                     onClick={() => setActiveSlug(item.slug)}
-                    className="block text-[12px] leading-[1.45] transition-colors duration-150 hover:opacity-100"
+                    className="block type-zh-meta leading-[1.45] transition-colors duration-150 hover:text-[var(--text-primary)]"
                     style={{
                       color: isActive ? 'var(--accent)' : 'var(--text-tertiary)',
-                      opacity: isActive ? 1 : 0.85,
                     }}
                   >
                     {item.text}

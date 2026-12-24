@@ -157,7 +157,7 @@ export default function CinemaTwilightCanvas() {
       <button
         type="button"
         onClick={() => setPaused((prev) => !prev)}
-        className="fixed bottom-4 left-5 z-30 cursor-pointer font-mono text-[10px] tracking-[0.12em] text-white/60 transition-opacity hover:text-white/95 sm:bottom-5 sm:left-8"
+        className="fixed bottom-4 left-5 z-30 cursor-pointer font-mono type-zh-meta tracking-[0.1em] text-white/75 transition-opacity hover:text-white sm:bottom-5 sm:left-8"
       >
         {paused ? t.resumeSky : t.pauseSky}
       </button>

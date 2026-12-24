@@ -72,7 +72,7 @@ export default function AetherManifesto({ persona, isDev }: AetherManifestoProps
       className="relative scroll-mt-16 px-6 pt-28 pb-24 sm:px-12 sm:pt-44 sm:pb-32"
     >
       <div className="mx-auto max-w-4xl">
-        <p className="font-mono text-[11px] tracking-[0.18em] text-amber-200/85 uppercase">
+        <p className="font-mono type-mono-micro tracking-[0.18em] text-amber-200/85 uppercase">
           {t.manifestoEyebrow}
         </p>
         <h2 className="mt-4 text-[clamp(1.6rem,3vw,2.4rem)] font-medium tracking-[-0.02em] text-white/85">
@@ -108,7 +108,7 @@ export default function AetherManifesto({ persona, isDev }: AetherManifestoProps
                   {hint}
                 </p>
               ))}
-              <p className="font-mono text-[10px] tracking-[0.1em] text-amber-200/55 uppercase">
+              <p className="font-mono type-zh-meta tracking-[0.08em] text-amber-200/70 uppercase">
                 {t.devFootnote} · mode_aether.modules.manifesto_and_brands.values
               </p>
             </div>
@@ -124,7 +124,7 @@ export default function AetherManifesto({ persona, isDev }: AetherManifestoProps
 
         {/* Admired Brands — Open Editorial Spacing (ZERO boxes) */}
         <div className="mt-28 sm:mt-36">
-          <p className="font-mono text-[10px] tracking-[0.16em] text-slate-300/65 uppercase">
+          <p className="font-mono type-zh-meta tracking-[0.14em] text-slate-300/75 uppercase">
             {t.brandsHeading}
           </p>
 
@@ -157,7 +157,7 @@ export default function AetherManifesto({ persona, isDev }: AetherManifestoProps
                   </p>
                 </div>
               ))}
-              <p className="pt-1 font-mono text-[10px] tracking-[0.1em] text-sky-200/55 uppercase">
+              <p className="pt-1 font-mono type-zh-meta tracking-[0.08em] text-sky-200/70 uppercase">
                 {t.devFootnote} · admired_brands
               </p>
             </div>
@@ -168,7 +168,7 @@ export default function AetherManifesto({ persona, isDev }: AetherManifestoProps
 
         {/* Closing Ceremonial Return to ORDER */}
         <footer className="mt-36 flex flex-col items-center pb-8 text-center sm:mt-48 sm:pb-12">
-          <p className="font-mono text-[10px] tracking-[0.2em] text-sky-200/75 uppercase">
+          <p className="font-mono type-mono-micro tracking-[0.18em] text-sky-200/80 uppercase">
             {t.returnEyebrow}
           </p>
           <h2 className="mt-4 text-[clamp(1.9rem,4.2vw,3.2rem)] font-semibold tracking-[-0.03em] text-white">
@@ -177,7 +177,7 @@ export default function AetherManifesto({ persona, isDev }: AetherManifestoProps
           <button
             type="button"
             onClick={(e) => setMode('order', { x: e.clientX, y: e.clientY })}
-            className="editorial-link mt-10 cursor-pointer gap-3 font-mono text-xs font-medium tracking-[0.16em] text-white uppercase"
+            className="editorial-link mt-10 cursor-pointer gap-3 font-mono type-zh-meta font-medium tracking-[0.14em] text-white uppercase"
           >
             <span className="phase-orb" aria-hidden="true">
               <span className="phase-orb-halo" />

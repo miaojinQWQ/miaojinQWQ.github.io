@@ -28,26 +28,26 @@ export default function NotesListView({ notes }: NotesListViewProps) {
   }, [notes, selectedCategory]);
 
   return (
-    <main id="main" className="mx-auto min-h-dvh max-w-5xl px-6 pt-28 pb-28 sm:px-10 sm:pt-36">
+    <main id="main" className="container-content min-h-dvh px-6 pt-28 pb-28 sm:px-10 sm:pt-36">
       <a
         href="/"
-        className="editorial-link font-mono text-[11px] tracking-[0.1em] uppercase"
+        className="editorial-link font-mono type-zh-meta tracking-[0.08em] uppercase"
         style={{ color: 'var(--text-tertiary)' }}
       >
-        <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         <span>{t.backHome}</span>
       </a>
 
       <header className="mt-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p
-            className="font-mono text-[11px] tracking-[0.16em] uppercase"
+            className="font-mono type-mono-micro tracking-[0.16em] uppercase"
             style={{ color: 'var(--accent)' }}
           >
             {t.eyebrow}
           </p>
           <h1
-            className="mt-3 text-[clamp(2.1rem,4.6vw,3.4rem)] font-semibold tracking-[-0.032em]"
+            className="mt-3 text-[clamp(2.1rem,1.5rem+1.8vw,3.75rem)] font-semibold tracking-[-0.032em]"
             style={{ color: 'var(--text-primary)' }}
           >
             {t.title}
@@ -55,7 +55,7 @@ export default function NotesListView({ notes }: NotesListViewProps) {
         </div>
 
         <p
-          className="max-w-sm text-xs leading-relaxed sm:text-right sm:text-sm"
+          className="max-w-md type-body-sm sm:text-right"
           style={{ color: 'var(--text-secondary)' }}
         >
           {t.subtitle}
@@ -65,7 +65,7 @@ export default function NotesListView({ notes }: NotesListViewProps) {
       {/* Borderless Text Category Filter Bar (shown only when 2+ categories exist) */}
       {categories.length > 1 && (
         <div
-          className="mt-12 flex flex-wrap items-center gap-x-6 gap-y-2 pb-4 font-mono text-[11px] tracking-[0.08em] uppercase"
+          className="mt-12 flex flex-wrap items-center gap-x-6 gap-y-2 pb-4 font-mono type-zh-meta tracking-[0.08em] uppercase"
           style={{ borderBottom: '1px solid var(--hairline)' }}
         >
           <button
@@ -110,13 +110,13 @@ export default function NotesListView({ notes }: NotesListViewProps) {
           style={{ borderTop: '1px solid var(--hairline)' }}
         >
           <h2
-            className="text-xl font-medium tracking-[-0.02em]"
+            className="text-xl font-medium tracking-[-0.02em] sm:text-2xl"
             style={{ color: 'var(--text-primary)' }}
           >
             {t.emptyTitle}
           </h2>
           <p
-            className="mt-3 max-w-xl text-sm leading-relaxed"
+            className="mt-3 max-w-2xl type-body"
             style={{ color: 'var(--text-secondary)' }}
           >
             {t.emptyDesc}
@@ -151,7 +151,7 @@ export default function NotesListView({ notes }: NotesListViewProps) {
                   className="grid grid-cols-1 gap-3 py-8 sm:grid-cols-12 sm:items-baseline sm:gap-6 sm:py-10"
                 >
                   {/* Date & Category */}
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] tracking-[0.06em] sm:col-span-3">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono type-zh-meta tracking-[0.04em] sm:col-span-3">
                     <time
                       dateTime={note.dateISO}
                       style={{ color: isHovered ? 'var(--accent)' : 'var(--text-tertiary)' }}
@@ -181,20 +181,20 @@ export default function NotesListView({ notes }: NotesListViewProps) {
                     }}
                   >
                     <h2
-                      className="text-xl font-medium tracking-[-0.02em] sm:text-2xl"
+                      className="text-xl font-medium tracking-[-0.02em] sm:text-2xl min-[1920px]:text-3xl"
                       style={{ color: 'var(--text-primary)' }}
                     >
                       {displayTitle}
                     </h2>
                     <p
-                      className="mt-2.5 max-w-2xl text-sm leading-relaxed"
+                      className="mt-2.5 max-w-3xl type-body-sm"
                       style={{ color: 'var(--text-secondary)' }}
                     >
                       {displaySummary}
                     </p>
                     {note.tags.length > 0 && (
                       <p
-                        className="mt-3 font-mono text-[10.5px] tracking-[0.06em]"
+                        className="mt-3 font-mono type-zh-meta tracking-[0.04em]"
                         style={{ color: 'var(--text-tertiary)' }}
                       >
                         {note.tags.join('   ·   ')}
@@ -203,7 +203,7 @@ export default function NotesListView({ notes }: NotesListViewProps) {
                   </div>
 
                   {/* Reading time + Arrow */}
-                  <div className="flex items-center justify-between gap-2 font-mono text-[10.5px] sm:col-span-1 sm:flex-col sm:items-end">
+                  <div className="flex items-center justify-between gap-2 font-mono type-mono-micro sm:col-span-1 sm:flex-col sm:items-end">
                     <span style={{ color: 'var(--text-tertiary)' }}>
                       {note.readingMinutes}m
                     </span>

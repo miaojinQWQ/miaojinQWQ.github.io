@@ -60,24 +60,24 @@ const project: ProjectCaseItem = {
 >
   <div class="reading-progress-line" aria-hidden="true" />
 
-  <main id="main" class="mx-auto min-h-dvh max-w-6xl px-6 pt-28 pb-28 sm:px-10 sm:pt-36">
-    <div class="mx-auto max-w-5xl">
+  <main id="main" class="container-reading min-h-dvh px-6 pt-28 pb-28 sm:px-10 sm:pt-36">
+    <div>
       <ProjectCaseHeader client:load project={project} fallbackGithub={contacts.github} />
     </div>
 
     {hasLongform && (
       <div
-        class="mx-auto mt-2 grid max-w-5xl grid-cols-1 gap-14 pt-12 xl:grid-cols-[minmax(0,1fr)_220px]"
+        class="mt-2 grid grid-cols-1 gap-14 pt-12 xl:grid-cols-[minmax(0,1fr)_240px] min-[1920px]:gap-20"
         style="border-top: 1px solid var(--hairline);"
       >
-        <article class="editorial-prose min-w-0 max-w-[68ch]">
+        <article class="editorial-prose min-w-0 max-w-[72ch]">
           <Content />
         </article>
         <ArticleToc client:load headings={headings} />
       </div>
     )}
 
-    <div class="mx-auto max-w-5xl">
+    <div>
       <ProjectCaseFooter client:load prev={prev} next={next} />
     </div>
   </main>

@@ -1,11 +1,13 @@
 import {
   type Camera3D,
   type Vec3,
+  clamp,
   drawLine3D,
   drawPolyline3D,
   drawSphere3D,
   easeInOutCubic,
   easeOutCubic,
+  getCanvasMonoFontSize,
   lerp,
   project3D,
   smoothstep,
@@ -20,14 +22,13 @@ import type {
 } from '../core/types';
 import { computeCoinCellCamera, drawCoinCellAssembly3D } from '../primitives/coin-cell';
 
-type MolKind = 'cluster' | 'ring6' | 'poly3' | 'poly5' | 'octa' | 'tetra' | 'hexshard';
+export type DftMolKind = 'cluster' | 'ring6' | 'poly3' | 'poly5' | 'octa' | 'tetra' | 'hexshard';
 
-interface MolSpec {
+export interface DftMolSpec {
   id: number;
-  kind: MolKind;
+  kind: DftMolKind;
   angle: number;
-  rx: number;
-  ry: number;
+  lane: number; // Normalized radial placement inside [innerExclusion, outerSafeZone]
   zDepth: number;
   scale: number;
   rotSpeedX: number;
@@ -36,21 +37,194 @@ interface MolSpec {
   accent: boolean;
 }
 
+// Conservative maximum 3D bounding-sphere multiplier (in units of `s`) across all rotation angles
+export const MOL_BOUNDING_MULT: Record<DftMolKind, number> = {
+  cluster: 1.68,
+  ring6: 1.38,
+  poly3: 1.62,
+  poly5: 1.95,
+  octa: 1.36,
+  tetra: 1.62,
+  hexshard: 1.75,
+};
+
 // 12 deterministic 3D structures framing the viewport periphery cleanly around the 2x3 matrix
-const MOL_SPECS: MolSpec[] = [
-  { id: 0, kind: 'cluster', angle: 2.86, rx: 0.80, ry: 0.42, zDepth: 75, scale: 1.08, rotSpeedX: 0.16, rotSpeedY: 0.24, phase: 0.2, accent: true },
-  { id: 1, kind: 'hexshard', angle: 3.38, rx: 0.84, ry: 0.56, zDepth: -60, scale: 1.0, rotSpeedX: 0.08, rotSpeedY: 0.14, phase: 1.1, accent: true },
-  { id: 2, kind: 'octa', angle: 0.24, rx: 0.82, ry: 0.46, zDepth: 90, scale: 1.06, rotSpeedX: -0.18, rotSpeedY: 0.22, phase: 2.0, accent: false },
-  { id: 3, kind: 'poly5', angle: -0.34, rx: 0.82, ry: 0.58, zDepth: -40, scale: 1.02, rotSpeedX: 0.14, rotSpeedY: -0.2, phase: 0.6, accent: true },
-  { id: 4, kind: 'ring6', angle: -1.96, rx: 0.72, ry: 0.78, zDepth: -110, scale: 0.92, rotSpeedX: 0.12, rotSpeedY: 0.18, phase: 3.4, accent: false },
-  { id: 5, kind: 'poly3', angle: -1.16, rx: 0.68, ry: 0.78, zDepth: 55, scale: 0.95, rotSpeedX: -0.14, rotSpeedY: 0.16, phase: 4.1, accent: true },
-  { id: 6, kind: 'tetra', angle: 2.18, rx: 0.76, ry: 0.76, zDepth: 110, scale: 0.96, rotSpeedX: 0.22, rotSpeedY: -0.15, phase: 2.8, accent: false },
-  { id: 7, kind: 'cluster', angle: 0.92, rx: 0.78, ry: 0.74, zDepth: -75, scale: 0.92, rotSpeedX: -0.15, rotSpeedY: -0.21, phase: 5.0, accent: false },
-  { id: 8, kind: 'octa', angle: -2.62, rx: 0.86, ry: 0.62, zDepth: -145, scale: 0.78, rotSpeedX: 0.11, rotSpeedY: 0.14, phase: 1.7, accent: false },
-  { id: 9, kind: 'poly3', angle: 0.54, rx: 0.90, ry: 0.72, zDepth: -130, scale: 0.8, rotSpeedX: 0.19, rotSpeedY: -0.12, phase: 3.9, accent: true },
-  { id: 10, kind: 'hexshard', angle: 2.38, rx: 0.78, ry: 0.72, zDepth: -90, scale: 0.84, rotSpeedX: 0.06, rotSpeedY: 0.11, phase: 0.9, accent: false },
-  { id: 11, kind: 'ring6', angle: -0.68, rx: 0.88, ry: 0.68, zDepth: 65, scale: 0.86, rotSpeedX: -0.12, rotSpeedY: 0.2, phase: 2.5, accent: false },
+export const MOL_SPECS: readonly DftMolSpec[] = [
+  { id: 0, kind: 'cluster', angle: 2.86, lane: 0.50, zDepth: 75, scale: 1.08, rotSpeedX: 0.16, rotSpeedY: 0.24, phase: 0.2, accent: true },
+  { id: 1, kind: 'hexshard', angle: 3.38, lane: 0.72, zDepth: -60, scale: 1.0, rotSpeedX: 0.08, rotSpeedY: 0.14, phase: 1.1, accent: true },
+  { id: 2, kind: 'octa', angle: 0.24, lane: 0.52, zDepth: 90, scale: 1.06, rotSpeedX: -0.18, rotSpeedY: 0.22, phase: 2.0, accent: false },
+  { id: 3, kind: 'poly5', angle: -0.34, lane: 0.68, zDepth: -40, scale: 1.02, rotSpeedX: 0.14, rotSpeedY: -0.2, phase: 0.6, accent: true },
+  { id: 4, kind: 'ring6', angle: -1.96, lane: 0.54, zDepth: -110, scale: 0.92, rotSpeedX: 0.12, rotSpeedY: 0.18, phase: 3.4, accent: false },
+  { id: 5, kind: 'poly3', angle: -1.16, lane: 0.50, zDepth: 55, scale: 0.95, rotSpeedX: -0.14, rotSpeedY: 0.16, phase: 4.1, accent: true },
+  { id: 6, kind: 'tetra', angle: 2.18, lane: 0.62, zDepth: 110, scale: 0.96, rotSpeedX: 0.22, rotSpeedY: -0.15, phase: 2.8, accent: false },
+  { id: 7, kind: 'cluster', angle: 0.92, lane: 0.58, zDepth: -75, scale: 0.92, rotSpeedX: -0.15, rotSpeedY: -0.21, phase: 5.0, accent: false },
+  { id: 8, kind: 'octa', angle: -2.62, lane: 0.78, zDepth: -145, scale: 0.78, rotSpeedX: 0.11, rotSpeedY: 0.14, phase: 1.7, accent: false },
+  { id: 9, kind: 'poly3', angle: 0.54, lane: 0.76, zDepth: -130, scale: 0.8, rotSpeedX: 0.19, rotSpeedY: -0.12, phase: 3.9, accent: true },
+  { id: 10, kind: 'hexshard', angle: 2.38, lane: 0.44, zDepth: -90, scale: 0.84, rotSpeedX: 0.06, rotSpeedY: 0.11, phase: 0.9, accent: false },
+  { id: 11, kind: 'ring6', angle: -0.68, lane: 0.74, zDepth: 65, scale: 0.86, rotSpeedX: -0.12, rotSpeedY: 0.2, phase: 2.5, accent: false },
 ];
+
+export interface DftSafeZoneParams {
+  w: number;
+  h: number;
+  px: number;
+  py: number;
+  timeSec: number;
+  burst: number;
+  cam: Camera3D;
+}
+
+export interface DftMoleculeSafeState {
+  screenX: number;
+  screenY: number;
+  baseSx: number;
+  baseSy: number;
+  zPos: number;
+  s: number;
+  rScreen: number;
+  depthNorm: number;
+  worldOrigin: Vec3;
+  marginX: number;
+  marginTop: number;
+  marginBottom: number;
+  innerHalfW: number;
+  innerHalfH: number;
+}
+
+function rayDistToBox(
+  cx: number,
+  cy: number,
+  dx: number,
+  dy: number,
+  minX: number,
+  maxX: number,
+  minY: number,
+  maxY: number,
+): number {
+  let tx = Number.POSITIVE_INFINITY;
+  let ty = Number.POSITIVE_INFINITY;
+  if (dx > 1e-6) tx = (maxX - cx) / dx;
+  else if (dx < -1e-6) tx = (minX - cx) / dx;
+  if (dy > 1e-6) ty = (maxY - cy) / dy;
+  else if (dy < -1e-6) ty = (minY - cy) / dy;
+  return Math.max(0, Math.min(tx, ty));
+}
+
+/**
+ * Dual-Boundary Safe Zone solver for DFT peripheral molecular structures:
+ *  - Inner boundary keeps the centered 2x3 capability matrix and headline clear.
+ *  - Outer boundary strictly clamps (molecule radius + max parallax + drift + margins)
+ *    inside the visible viewport so zero structures clip at edges during readable states.
+ */
+export function computeDftMoleculeSafeState(
+  m: DftMolSpec,
+  params: DftSafeZoneParams,
+): DftMoleculeSafeState {
+  const { w, h, px, py, timeSec, burst, cam } = params;
+  const isMobile = w < 640;
+
+  const steadyMolSizeScale = isMobile ? 0.62 : clamp(Math.min(w, h) / 760, 0.85, 1.3);
+  const sSteady = 26 * m.scale * steadyMolSizeScale;
+  const s = sSteady * lerp(2.15, 1, burst);
+
+  // Conservative worst-case projected screen radius across arbitrary 3D rotation
+  const r3d = sSteady * MOL_BOUNDING_MULT[m.kind];
+  const pkMax = cam.fov / Math.max(40, cam.camZ - m.zDepth - r3d);
+  const rScreen = r3d * pkMax + 4;
+
+  // Outer safe-zone margins respecting navbar height, E(z) potential curve & progress ruler
+  const navH = w >= 2240 ? 64 : w >= 1920 ? 62 : 56;
+  const marginX = isMobile ? 20 : Math.max(48, w * 0.04);
+  const marginTop = navH + (isMobile ? 16 : 24);
+  const marginBottom = isMobile ? 76 : h >= 1200 ? 116 : 96;
+
+  const depthNorm = clamp((m.zDepth + 150) / 260, 0, 1);
+  const parMaxX = isMobile ? 0 : 14 + depthNorm * 20;
+  const parMaxY = isMobile ? 0 : 10 + depthNorm * 14;
+  const driftMaxX = isMobile ? 4 : 7;
+  const driftMaxY = isMobile ? 4 : 6;
+
+  const minBaseX = marginX + rScreen + parMaxX + driftMaxX;
+  const maxBaseX = w - marginX - rScreen - parMaxX - driftMaxX;
+  const minBaseY = marginTop + rScreen + parMaxY + driftMaxY;
+  const maxBaseY = h - marginBottom - rScreen - parMaxY - driftMaxY;
+
+  // Inner exclusion box matching the centered 2x3 capability matrix widths
+  const matrixW =
+    w >= 1920 ? 980 : w >= 1536 ? 900 : w >= 1280 ? 820 : Math.min(w - 48, 768);
+  const innerHalfW = isMobile ? 0 : matrixW * 0.5 + 24 + rScreen * 0.5;
+  const innerHalfH = isMobile
+    ? Math.min(h * 0.21, 175)
+    : Math.min(h * 0.24, 220) + rScreen * 0.4;
+
+  const cx = cam.cx;
+  const cy = cam.cy;
+  const dx = Math.cos(m.angle);
+  const dy = Math.sin(m.angle);
+
+  const safeMinX = Math.min(minBaseX, cx);
+  const safeMaxX = Math.max(maxBaseX, cx);
+  const safeMinY = Math.min(minBaseY, cy);
+  const safeMaxY = Math.max(maxBaseY, cy);
+
+  const tOuter = rayDistToBox(cx, cy, dx, dy, safeMinX, safeMaxX, safeMinY, safeMaxY);
+  const tInner = rayDistToBox(
+    cx,
+    cy,
+    dx,
+    dy,
+    cx - innerHalfW,
+    cx + innerHalfW,
+    cy - innerHalfH,
+    cy + innerHalfH,
+  );
+
+  // Outer boundary always wins over inner exclusion when a compact viewport squeezes the gap
+  const tSteady = tOuter > tInner ? lerp(tInner, tOuter, m.lane) : tOuter;
+
+  const baseSxRaw = cx + dx * tSteady;
+  const baseSyRaw = cy + dy * tSteady;
+  const baseSx = minBaseX <= maxBaseX ? clamp(baseSxRaw, minBaseX, maxBaseX) : cx;
+  const baseSy = minBaseY <= maxBaseY ? clamp(baseSyRaw, minBaseY, maxBaseY) : cy;
+
+  const radFactor = lerp(0.18, 1.0, burst);
+  const animSx = lerp(cx, baseSx, radFactor);
+  const animSy = lerp(cy, baseSy, radFactor);
+
+  const parX = clamp(px, -1, 1) * parMaxX * radFactor;
+  const parY = clamp(py, -1, 1) * parMaxY * radFactor;
+  const driftX = Math.sin(timeSec * 0.4 + m.phase) * driftMaxX * radFactor;
+  const driftY = Math.cos(timeSec * 0.35 + m.phase) * driftMaxY * radFactor;
+
+  const hardMinX = Math.min(marginX + rScreen, w * 0.5);
+  const hardMaxX = Math.max(w - marginX - rScreen, w * 0.5);
+  const hardMinY = Math.min(marginTop + rScreen, h * 0.5);
+  const hardMaxY = Math.max(h - marginBottom - rScreen, h * 0.5);
+
+  const screenX = clamp(animSx + parX + driftX, hardMinX, hardMaxX);
+  const screenY = clamp(animSy + parY + driftY, hardMinY, hardMaxY);
+
+  const zPos = m.zDepth + (1 - burst) * 220;
+  const invPk = (cam.camZ - zPos) / cam.fov;
+  const worldOrigin: Vec3 = [(screenX - cx) * invPk, (screenY - cy) * invPk, zPos];
+
+  return {
+    screenX,
+    screenY,
+    baseSx,
+    baseSy,
+    zPos,
+    s,
+    rScreen,
+    depthNorm,
+    worldOrigin,
+    marginX,
+    marginTop,
+    marginBottom,
+    innerHalfW,
+    innerHalfH,
+  };
+}
 
 // Outgoing handoff gap weight relative to this scene's sticky track (0.16 / 1.44)
 const OUT_TAIL_WEIGHT = 0.16 / 1.44;
@@ -181,31 +355,25 @@ export const coinCellDftScene: RelayScenePlugin = {
       }
       ctx.restore();
 
-      const molSizeScale =
-        (isMobile ? 0.62 : Math.min(1.08, Math.min(w, h) / 760)) * lerp(2.15, 1, burst);
       const outMorph = smoothstep(0.9028, 1.0556, phaseTail);
 
       for (let mi = 0; mi < MOL_SPECS.length; mi += 1) {
         const m = MOL_SPECS[mi];
         if (isMobile && mi >= 8) continue;
 
-        const radFactor = lerp(0.18, 1.0, burst) * (1 + outMorph * 0.25);
-        const baseX = Math.cos(m.angle) * (w * 0.5 * m.rx) * radFactor;
-        const baseY = Math.sin(m.angle) * (h * 0.5 * m.ry) * radFactor;
-        const depthNorm = (m.zDepth + 150) / 260;
-        const parX = px * (22 + depthNorm * 34);
-        const parY = py * (14 + depthNorm * 24);
-        const zPos = m.zDepth + (1 - burst) * 220;
-
-        const worldOrigin: Vec3 = [
-          baseX + parX + Math.sin(timeSec * 0.4 + m.phase) * 9,
-          baseY + parY + Math.cos(timeSec * 0.35 + m.phase) * 8,
-          zPos,
-        ];
+        const safe = computeDftMoleculeSafeState(m, {
+          w,
+          h,
+          px,
+          py,
+          timeSec,
+          burst,
+          cam,
+        });
+        const { depthNorm, worldOrigin, s } = safe;
 
         const ax = m.phase + timeSec * m.rotSpeedX + scrollSpin * 0.42;
         const ay = m.phase * 0.7 + timeSec * m.rotSpeedY + scrollSpin * 0.58 + px * 0.35;
-        const s = 26 * m.scale * molSizeScale;
 
         const strokeCol = m.accent ? palette.accent : palette.strokePrimary;
         const bondCol = m.accent ? palette.accent : palette.strokeMid;
@@ -384,11 +552,12 @@ export const coinCellDftScene: RelayScenePlugin = {
             recordHandoff(rawV[idx], m.accent);
           });
         } else if (m.kind === 'hexshard') {
+          const yCenter = 0.537 * s;
           const ringOffs: [number, number][] = [
-            [0, 0],
-            [1.5 * s * 0.62, 0.866 * s * 0.62],
-            [-1.5 * s * 0.62, 0.866 * s * 0.62],
-            [0, 1.732 * s * 0.62],
+            [0, -yCenter],
+            [1.5 * s * 0.62, 0.866 * s * 0.62 - yCenter],
+            [-1.5 * s * 0.62, 0.866 * s * 0.62 - yCenter],
+            [0, 1.732 * s * 0.62 - yCenter],
           ];
           const hr = s * 0.56;
           ringOffs.forEach(([ox, oy]) => {
@@ -400,13 +569,13 @@ export const coinCellDftScene: RelayScenePlugin = {
             drawPolyline3D(ctx, cam, hexPts, strokeCol, 0.9, true);
           });
           const approach = 0.5 + 0.5 * Math.sin(timeSec * 1.45 + m.phase);
-          const adsLocal: Vec3 = [0, 0.55 * s, s * (0.28 + approach * 0.72)];
+          const adsLocal: Vec3 = [0, 0.55 * s - yCenter, s * (0.28 + approach * 0.72)];
           const adsWorld = place(adsLocal);
-          const baseWorld = place([0, 0.55 * s, 0]);
+          const baseWorld = place([0, 0.55 * s - yCenter, 0]);
           drawLine3D(ctx, cam, adsWorld, baseWorld, palette.accent, 0.85, [2, 3]);
           drawSphere3D(ctx, cam, adsWorld, s * 0.21, palette.accent, fillCol, palette.textPrimary);
           recordHandoff(adsLocal, true);
-          recordHandoff([0, 0, 0], m.accent);
+          recordHandoff([0, -yCenter, 0], m.accent);
           if (approach < 0.35) {
             const ripplePt = project3D(baseWorld, cam);
             if (ripplePt) {
@@ -459,9 +628,9 @@ export const coinCellDftScene: RelayScenePlugin = {
       ctx.restore();
 
       // Bottom thin E(z) potential well & SCF convergence trace (COMPUTATIONAL SCHEMATIC)
-      const curveW = Math.min(w - 48, 580);
+      const curveW = Math.min(w - 48, w >= 1920 ? 760 : 620);
       const curveX0 = (w - curveW) * 0.5;
-      const curveYBase = h - (isMobile ? 42 : 48);
+      const curveYBase = h - (isMobile ? 44 : h >= 1200 ? 78 : 66);
       ctx.save();
       ctx.globalAlpha = cosmosAlpha * 0.72;
 
@@ -519,10 +688,11 @@ export const coinCellDftScene: RelayScenePlugin = {
       ctx.arc(mx, curveYBase - 6 - mVal, 2.2, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.font = '500 9.5px "JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace';
+      const schematicFontPx = getCanvasMonoFontSize(w);
+      ctx.font = `500 ${schematicFontPx}px "JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace`;
       ctx.textAlign = 'center';
       ctx.fillStyle = palette.textMuted;
-      ctx.fillText(dict.act4SchematicTag, w * 0.5, curveYBase + 16);
+      ctx.fillText(dict.act4SchematicTag, w * 0.5, curveYBase + (w >= 1920 ? 22 : 19));
       ctx.restore();
     }
   },

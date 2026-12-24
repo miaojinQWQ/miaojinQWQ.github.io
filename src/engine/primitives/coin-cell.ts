@@ -41,20 +41,21 @@ export function computeCoinCellCamera(params: CoinCellCameraParams): CoinCellCam
   const isMobile = w < 640;
   const isDesktop = w >= 1024;
 
-  const cx0 = isDesktop ? w * 0.755 : w * 0.5;
+  const cx0 = isDesktop ? w * lerp(0.755, 0.745, smoothstep(1600, 2400, w)) : w * 0.5;
   const cy0 = isDesktop ? h * 0.51 : h * (isMobile ? 0.78 : 0.72);
-  const mobileShiftLeft = isMobile ? explode * (1 - dive) * w * 0.15 : 0;
+  const mobileShiftLeft = isMobile ? explode * (1 - dive) * w * (w < 440 ? 0.18 : 0.15) : 0;
   const cx1 = w * 0.5 - mobileShiftLeft;
   const cy1 = isMobile ? h * 0.46 : h * 0.52;
 
   const cx = lerp(cx0, cx1, slide);
   const cy = lerp(cy0, cy1, slide);
 
+  const largeBoost = lerp(1, 1.11, smoothstep(1560, 2400, w));
   const baseScale = Math.min(w, h) / (isMobile ? 540 : isDesktop ? 590 : 620);
   const heroScale = isDesktop ? 1.16 : isMobile ? (w < 420 ? 0.72 : 0.80) : 0.96;
   const centerScale = isMobile ? lerp(0.92, 0.76, explode * (1 - dive)) : 1.24;
   const zoomScale = lerp(1, 5.9, dive * dive);
-  const scale = lerp(heroScale, centerScale, slide) * zoomScale * baseScale;
+  const scale = lerp(heroScale, centerScale, slide) * zoomScale * baseScale * largeBoost;
 
   const yaw =
     lerp(timeSec * 0.22, -0.44 + timeSec * 0.07, slide) +
@@ -281,7 +282,7 @@ export function drawCoinCellAssembly3D(
       .sort((a, b) => a.pt.y - b.pt.y);
 
     if (projected.length > 0) {
-      const minGap = isMobile ? 34 : 46;
+      const minGap = isMobile ? 40 : w >= 1920 ? 60 : 50;
       const labelYs = projected.map((item) => item.pt.y);
       for (let i = 1; i < labelYs.length; i += 1) {
         if (labelYs[i] - labelYs[i - 1] < minGap) {
@@ -294,11 +295,11 @@ export function drawCoinCellAssembly3D(
       const maxAnchorX = Math.max(...projected.map((p) => p.pt.x));
 
       const elbowX = isMobile
-        ? Math.min(w - 130, maxAnchorX + 12)
-        : Math.min(w - 230, maxAnchorX + 34);
+        ? Math.min(w - 148, maxAnchorX + 10)
+        : Math.min(w - 280, maxAnchorX + 38);
       const labelX = isMobile
-        ? Math.min(w - 118, maxAnchorX + 20)
-        : Math.min(w - 190, maxAnchorX + 68);
+        ? Math.min(w - 138, maxAnchorX + 18)
+        : Math.min(w - 245, maxAnchorX + 74);
 
       for (let i = 0; i < projected.length; i += 1) {
         const item = projected[i];

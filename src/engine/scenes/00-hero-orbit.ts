@@ -161,7 +161,12 @@ export const heroOrbitScene: RelayScenePlugin = {
     // Hero orbiting mini-wireframes (ultra-low opacity, wide orbit, disperse on slide)
     const heroOrbAlpha = (1 - smoothstep(0.0536, 0.6429, p)) * (isMobile ? 0.72 : 1);
     if (heroOrbAlpha > 0.01) {
-      const rx = (isDesktop ? 195 : isMobile ? 132 : 165) * baseScale * lerp(1, 1.65, slide);
+      const largeOrbBoost = lerp(1, 1.1, smoothstep(1560, 2400, w));
+      const rx =
+        (isDesktop ? 195 : isMobile ? 132 : 165) *
+        baseScale *
+        largeOrbBoost *
+        lerp(1, 1.65, slide);
       const ry = rx * 0.62;
       ctx.save();
       ctx.globalAlpha = heroOrbAlpha * 0.18;
@@ -190,7 +195,7 @@ export const heroOrbitScene: RelayScenePlugin = {
         ctx,
         pMol[0],
         pMol[1],
-        isMobile ? 10 : 13,
+        (isMobile ? 10 : 13) * largeOrbBoost,
         timeSec * 0.35,
         palette.strokePrimary,
         palette.accent,
@@ -201,7 +206,7 @@ export const heroOrbitScene: RelayScenePlugin = {
         ctx,
         pRing[0],
         pRing[1],
-        isMobile ? 11 : 14,
+        (isMobile ? 11 : 14) * largeOrbBoost,
         -timeSec * 0.45,
         palette.strokePrimary,
         palette.accent,
@@ -212,7 +217,7 @@ export const heroOrbitScene: RelayScenePlugin = {
         ctx,
         pChip[0],
         pChip[1],
-        isMobile ? 9 : 11.5,
+        (isMobile ? 9 : 11.5) * largeOrbBoost,
         timeSec * 0.25,
         palette.strokePrimary,
         palette.accent,

@@ -16,14 +16,14 @@ export function NoteArticleHeader({ note }: { note: NoteSummaryItem }) {
     >
       <a
         href="/notes"
-        className="editorial-link font-mono text-[11px] tracking-[0.1em] uppercase"
+        className="editorial-link font-mono type-zh-meta tracking-[0.08em] uppercase"
         style={{ color: 'var(--text-tertiary)' }}
       >
-        <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         <span>{t.backToList}</span>
       </a>
 
-      <div className="mt-9 flex flex-wrap items-center gap-x-3 gap-y-1.5 font-mono text-[11px] tracking-[0.08em] uppercase">
+      <div className="mt-9 flex flex-wrap items-center gap-x-3 gap-y-1.5 font-mono type-zh-meta tracking-[0.06em] uppercase">
         <span style={{ color: 'var(--accent)' }}>{note.category}</span>
         <span aria-hidden="true" style={{ color: 'var(--text-tertiary)' }}>
           ·
@@ -55,14 +55,14 @@ export function NoteArticleHeader({ note }: { note: NoteSummaryItem }) {
       </div>
 
       <h1
-        className="mt-4 text-[clamp(1.85rem,4vw,2.95rem)] font-semibold leading-[1.16] tracking-[-0.03em] text-balance"
+        className="mt-4 text-[clamp(1.85rem,1.45rem+1.6vw,3.25rem)] font-semibold leading-[1.16] tracking-[-0.03em] text-balance"
         style={{ color: 'var(--text-primary)' }}
       >
         {displayTitle}
       </h1>
 
       <p
-        className="mt-5 text-[15px] leading-[1.8] sm:text-base"
+        className="mt-5 type-body"
         style={{ color: 'var(--text-secondary)' }}
       >
         {displaySummary}
@@ -70,7 +70,7 @@ export function NoteArticleHeader({ note }: { note: NoteSummaryItem }) {
 
       {note.tags.length > 0 && (
         <p
-          className="mt-5 font-mono text-[10.5px] tracking-[0.08em]"
+          className="mt-5 font-mono type-zh-meta tracking-[0.06em]"
           style={{ color: 'var(--text-tertiary)' }}
         >
           {note.tags.join('   ·   ')}
@@ -79,7 +79,7 @@ export function NoteArticleHeader({ note }: { note: NoteSummaryItem }) {
 
       {lang === 'en' && note.lang === 'zh' && (
         <p
-          className="mt-4 font-mono text-[10.5px] italic"
+          className="mt-4 font-mono type-zh-meta italic"
           style={{ color: 'var(--text-tertiary)' }}
         >
           {t.originalLangHint}
@@ -108,14 +108,14 @@ export function NoteArticleFooter({
         {prev && (
           <a href={`/notes/${prev.slug}`} className="group block text-left">
             <span
-              className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.14em] uppercase"
+              className="inline-flex items-center gap-1.5 font-mono type-zh-meta tracking-[0.12em] uppercase"
               style={{ color: 'var(--text-tertiary)' }}
             >
-              <ArrowLeft className="h-3 w-3" aria-hidden="true" />
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{t.prevNote}</span>
             </span>
             <span
-              className="mt-2 block text-base font-medium tracking-[-0.015em] transition-opacity group-hover:opacity-75"
+              className="mt-2 block text-lg font-medium tracking-[-0.015em] transition-opacity group-hover:opacity-75"
               style={{ color: 'var(--text-primary)' }}
             >
               {lang === 'en' && prev.title_en ? prev.title_en : prev.title}
@@ -128,14 +128,14 @@ export function NoteArticleFooter({
         {next && (
           <a href={`/notes/${next.slug}`} className="group block sm:text-right">
             <span
-              className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.14em] uppercase"
+              className="inline-flex items-center gap-1.5 font-mono type-zh-meta tracking-[0.12em] uppercase"
               style={{ color: 'var(--text-tertiary)' }}
             >
               <span>{t.nextNote}</span>
-              <ArrowRight className="h-3 w-3" aria-hidden="true" />
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
             <span
-              className="mt-2 block text-base font-medium tracking-[-0.015em] transition-opacity group-hover:opacity-75"
+              className="mt-2 block text-lg font-medium tracking-[-0.015em] transition-opacity group-hover:opacity-75"
               style={{ color: 'var(--text-primary)' }}
             >
               {lang === 'en' && next.title_en ? next.title_en : next.title}
