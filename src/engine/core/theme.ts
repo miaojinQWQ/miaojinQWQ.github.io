@@ -1,16 +1,21 @@
 import { getOrderCanvasPalette } from '../../lib/canvas3d';
-import type { ThemePalette } from './types';
+import type { HandoffState, ThemePalette } from './types';
+
+let cachedDarkPalette: ThemePalette | null = null;
+let cachedLightPalette: ThemePalette | null = null;
 
 /**
- * Builds the live pure-black (#000000) or gallery-ivory (#FAF9F5) ThemePalette.
- * Every fill, stroke, and overlay color used across all 3D relay plugins lives here
- * so scene files contain zero hardcoded hex or rgba() color strings.
+ * Returns the cached pure-black (#000000) or gallery-ivory (#FAF9F5) ThemePalette.
+ * Caching avoids per-frame object allocations inside rAF.
  */
 export function createThemePalette(isDark: boolean): ThemePalette {
+  if (isDark && cachedDarkPalette) return cachedDarkPalette;
+  if (!isDark && cachedLightPalette) return cachedLightPalette;
+
   const base = getOrderCanvasPalette(isDark);
 
   if (isDark) {
-    return {
+    cachedDarkPalette = {
       ...base,
       scrimRgb: '0,0,0',
       fills: {
@@ -36,9 +41,10 @@ export function createThemePalette(isDark: boolean): ThemePalette {
         busOuterLit: 'rgba(56, 189, 248, 0.72)',
       },
     };
+    return cachedDarkPalette;
   }
 
-  return {
+  cachedLightPalette = {
     ...base,
     scrimRgb: '250,249,245',
     fills: {
@@ -64,12 +70,10 @@ export function createThemePalette(isDark: boolean): ThemePalette {
       busOuterLit: 'rgba(2, 132, 199, 0.68)',
     },
   };
+  return cachedLightPalette;
 }
 
-/**
- * Helper to create a fresh standardized HandoffState per frame.
- */
-export function createEmptyHandoffState(): import('./types').HandoffState {
+export function createEmptyHandoffState(): HandoffState {
   return {
     activeAnchor3D: null,
     activeScreenAnchor: null,

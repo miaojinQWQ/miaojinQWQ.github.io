@@ -9,7 +9,7 @@ domain:
   en: "Periodic DFT & Multi-Agent HPC QA"
 title:
   zh: "面向超算的周期性 DFT 自动化与多模型盲审流水线"
-  en: "Automated Periodic DFT & Multi-Model Blind Audit Pipeline for HPC"
+  en: "Automated Periodic DFT & Multi-Agent Blind Audit Pipeline for HPC"
 summary:
   zh: "基于 CP2K 2023.2 与 Slurm 超算架构构建「多 Agent 交叉辩论 → 提交前护栏（submit_guard） → 五步周期性物理自动审计（check_cp2k） → 跨引擎交叉仲裁与血缘归档」全链路质量保障流水线。"
   en: "End-to-end periodic DFT quality assurance pipeline built on CP2K 2023.2 and Slurm HPC: Multi-Agent Cross-Debate & Spec Freeze → Pre-Flight Guardrail (submit_guard) → 5-Step Periodic Physics Audit (check_cp2k) → Cross-Engine Arbitration & Lineage Archiving."
@@ -25,10 +25,10 @@ repoUrl: "https://github.com/miaojinQWQ"
 details:
   context:
     zh: "周期性 DFT 计算核时成本高、软件环境与物理参数高度耦合；单一模型生成的输入文件极易隐蔽遗漏截断能与基组口径、周期镜像防撞距离、真空层偶极校正、BSSE 规则或 SCF 收敛判据，导致无效排队与不可复现结果。"
-    en: "Periodic DFT calculations carry steep compute budgets and tightly coupled physical settings. Single-model input generation frequently overlooks cutoff consistency, periodic image-clash clearance, vacuum dipole corrections, BSSE rules, or SCF convergence criteria, risking wasted HPC queue hours and non-reproducible results."
+    en: "Periodic DFT is expensive in core-hours and its settings are tightly coupled. Single-model inputs routinely miss cutoff/basis consistency, adequate separation between periodic images, dipole corrections across the vacuum, BSSE treatment, or SCF convergence criteria—wasting queue time and yielding irreproducible results."
   architecture:
     zh: "围绕 CP2K 2023.2 与 Slurm 超算集群打造四阶段对抗式工程管线，将经验化的口头复核沉淀为可机检、可阻断、可追溯的自动化闭环。"
-    en: "Architected a four-stage adversarial engineering pipeline on CP2K 2023.2 and Slurm HPC, turning ad-hoc manual review into a deterministic, blockable, and auditable closed loop."
+    en: "Architected a four-stage adversarial engineering pipeline on CP2K 2023.2 and Slurm HPC, turning ad-hoc manual review into an automated, fail-closed, and fully auditable loop."
   methodology:
     zh: "采用异构 Builder / Critic A / Critic B 交叉辩论与双盲口径封板，起算前由 submit_guard 强拦截核时与环境风险，产出后由 check_cp2k 执行五步周期性物理自动体检，并为敏感边界体系保留 PAW / QE 跨引擎仲裁备选通道。"
     en: "Combines heterogeneous Builder / Critic A / Critic B cross-debate and double-blind spec freezing with pre-flight submit_guard cost/environment gates, automated 5-step check_cp2k periodic physics verification, and an optional PAW / QE cross-engine arbitration path."
@@ -53,14 +53,14 @@ details:
         en: "5-Step Periodic Physics Audit (check_cp2k)"
       detail:
         zh: "作业产出后自动逐层体检：01 SPEC 身份口径 → 02 CONV 收敛判据 → 03 GEOM 周期几何与镜像防撞 → 04 PHYS 截断能/BSSE/真空偶极与色散规则 → 05 ARCHIVE 算术复核。"
-        en: "Automated post-run inspection across 01 SPEC identity → 02 CONV SCF/geometry convergence → 03 GEOM periodic image-clash clearance → 04 PHYS cutoff/BSSE/vacuum dipole & dispersion rules → 05 ARCHIVE arithmetic check."
+        en: "Automated post-run inspection across 01 SPEC conformance → 02 CONV SCF/geometry convergence → 03 GEOM minimum-image separation → 04 PHYS cutoff, BSSE, dipole-correction & dispersion rules → 05 ARCHIVE arithmetic re-check & provenance."
     - step: "04"
       title:
         zh: "跨引擎仲裁与血缘归档"
         en: "Cross-Engine Arbitration & Lineage Archive"
       detail:
         zh: "针对边界敏感体系预留 PAW / QE 跨引擎三方仲裁备选通道，并自动固化参数哈希、审计日志与输入输出血缘清单。"
-        en: "Maintains a PAW / QE cross-engine arbitration fallback for sensitive edge cases while archiving parameter hashes, audit reports, and full input-output provenance."
+        en: "Reserves an independent plane-wave (Quantum ESPRESSO, PAW) cross-check for sensitive edge cases, while archiving parameter hashes, audit reports, and full input–output provenance."
   deliverable:
     zh: "多智能体交叉辩论与口径封板规范、submit_guard 提交前核时与环境护栏脚本、check_cp2k 五步周期性物理验收工具链与全流程可追溯血缘归档体系。"
     en: "Multi-agent blind-audit & spec-freeze protocol, pre-flight submit_guard cost/env gate, 5-step check_cp2k automated physics verifier, and provenance-tracked archival toolchain."

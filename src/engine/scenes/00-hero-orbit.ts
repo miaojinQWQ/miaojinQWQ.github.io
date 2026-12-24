@@ -125,6 +125,7 @@ export const heroOrbitScene: RelayScenePlugin = {
   navAnchor: 'order-hero',
   trackSelector: '[data-relay-scene="hero-orbit"]',
   trackMode: 'viewport',
+  rulerIndex: 0,
   defaultJumpProgress: 0,
 
   render(ctx: CanvasRenderingContext2D, frameState: RelayFrameState, handoff: HandoffState): void {

@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <style>
     .ink { stroke: #111111; }
-    .dot { fill: #0284C7; }
+    .dot { fill: #0369A1; }
     @media (prefers-color-scheme: dark) {
       .ink { stroke: #F5F5F7; }
       .dot { fill: #38BDF8; }

@@ -67,6 +67,9 @@ function rotLocal(p: Vec3, ax: number, ay: number): Vec3 {
   return [x2, y1, z2];
 }
 
+let cachedDftScrimKey = '';
+let cachedDftScrim: CanvasGradient | null = null;
+
 /**
  * Scene 01 — Centered CR2032 Coin Cell 5-Layer Explosion -> Dive-In -> 12-Structure Molecular Cosmos.
  * Consumes `localProgress ∈ [0, 1]` and `outgoingProgress ∈ [0, 1]` purely from its DOM track,
@@ -77,7 +80,14 @@ export const coinCellDftScene: RelayScenePlugin = {
   navAnchor: 'order-dft',
   trackSelector: '[data-relay-scene="coin-cell-dft"]',
   trackMode: 'sticky',
+  rulerIndex: 1,
+  rulerHandoff: (_scene, prevScene) => Boolean(prevScene && prevScene.localProgress >= 0.857),
   defaultJumpProgress: 0.24,
+
+  dispose(): void {
+    cachedDftScrimKey = '';
+    cachedDftScrim = null;
+  },
 
   render(ctx: CanvasRenderingContext2D, frameState: RelayFrameState, handoff: HandoffState): void {
     const { w, h, timeSec, px, py, palette, lang, scene, suppressTransients } = frameState;
@@ -424,22 +434,27 @@ export const coinCellDftScene: RelayScenePlugin = {
         ctx.restore();
       }
 
-      // Soft pure-color radial readability backing behind centered 2x3 capability matrix
+      // Soft pure-color radial readability backing behind centered 2x3 capability matrix (cached by viewport & theme)
       ctx.save();
       ctx.globalAlpha = cosmosAlpha;
-      const scrimR = Math.max(w * 0.34, 290);
-      const scrim = ctx.createRadialGradient(
-        w * 0.5,
-        h * 0.48,
-        scrimR * 0.18,
-        w * 0.5,
-        h * 0.48,
-        scrimR * 1.22,
-      );
-      scrim.addColorStop(0, `rgba(${palette.scrimRgb}, ${isMobile ? 0.95 : 0.88})`);
-      scrim.addColorStop(0.58, `rgba(${palette.scrimRgb}, ${isMobile ? 0.78 : 0.62})`);
-      scrim.addColorStop(1, `rgba(${palette.scrimRgb}, 0)`);
-      ctx.fillStyle = scrim;
+      const scrimKey = `${w}|${h}|${isMobile ? 1 : 0}|${palette.isDark ? 1 : 0}`;
+      if (!cachedDftScrim || cachedDftScrimKey !== scrimKey) {
+        const scrimR = Math.max(w * 0.34, 290);
+        const scrim = ctx.createRadialGradient(
+          w * 0.5,
+          h * 0.48,
+          scrimR * 0.18,
+          w * 0.5,
+          h * 0.48,
+          scrimR * 1.22,
+        );
+        scrim.addColorStop(0, `rgba(${palette.scrimRgb}, ${isMobile ? 0.95 : 0.88})`);
+        scrim.addColorStop(0.58, `rgba(${palette.scrimRgb}, ${isMobile ? 0.78 : 0.62})`);
+        scrim.addColorStop(1, `rgba(${palette.scrimRgb}, 0)`);
+        cachedDftScrim = scrim;
+        cachedDftScrimKey = scrimKey;
+      }
+      ctx.fillStyle = cachedDftScrim;
       ctx.fillRect(0, 0, w, h);
       ctx.restore();
 

@@ -28,7 +28,7 @@ export default function NotesListView({ notes }: NotesListViewProps) {
   }, [notes, selectedCategory]);
 
   return (
-    <main className="mx-auto min-h-dvh max-w-5xl px-6 pt-28 pb-28 sm:px-10 sm:pt-36">
+    <main id="main" className="mx-auto min-h-dvh max-w-5xl px-6 pt-28 pb-28 sm:px-10 sm:pt-36">
       <a
         href="/"
         className="editorial-link font-mono text-[11px] tracking-[0.1em] uppercase"

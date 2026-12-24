@@ -84,8 +84,8 @@ function attachUserInterruptListeners(onInterrupt: () => void): () => void {
   const onWheel = () => onInterrupt();
   const onTouch = () => onInterrupt();
   const onPointerDown = (e: PointerEvent) => {
-    // Middle mouse button or scrollbar track drag interrupts programmatic scroll
-    if (e.button === 1 || e.clientX >= window.innerWidth - 18) {
+    // Middle mouse button or scrollbar track drag (works with overlay scrollbars & zoom)
+    if (e.button === 1 || e.clientX >= document.documentElement.clientWidth) {
       onInterrupt();
     }
   };
@@ -150,19 +150,28 @@ export function navigateToY(rawTargetY: number): void {
     const startTime = performance.now();
     let rafId = 0;
     let finished = false;
+    let expectedScrollY = startY;
 
     relayBridge?.setNavBoost(true);
+
+    const onExternalScroll = () => {
+      if (Math.abs(window.scrollY - expectedScrollY) > 10) {
+        cleanup();
+      }
+    };
 
     const cleanup = () => {
       if (finished) return;
       finished = true;
       cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onExternalScroll);
       detachInterrupt();
       relayBridge?.setNavBoost(false);
       if (cancelCurrentNav === cleanup) cancelCurrentNav = null;
     };
 
     const detachInterrupt = attachUserInterruptListeners(cleanup);
+    window.addEventListener('scroll', onExternalScroll, { passive: true });
     cancelCurrentNav = cleanup;
 
     const step = (now: number) => {
@@ -171,6 +180,7 @@ export function navigateToY(rawTargetY: number): void {
       const p = clamp(elapsed / durationMs, 0, 1);
       const eased = easeInOutCubic(p);
       const nextY = startY + (targetY - startY) * eased;
+      expectedScrollY = nextY;
       window.scrollTo({ top: nextY, behavior: 'instant' });
 
       if (p < 1) {
@@ -205,13 +215,15 @@ export function navigateToY(rawTargetY: number): void {
   const detachInterrupt = attachUserInterruptListeners(cleanup);
   cancelCurrentNav = cleanup;
 
-  // Step 1 (0 - 160ms): Soft fade-out + subtle 4px defocus
+  // Step 1 (0 - 160ms): Soft fade-out (+ subtle 4px defocus on desktop fine-pointer only)
+  const useBlur = !window.matchMedia('(pointer: coarse)').matches;
   for (let i = 0; i < targets.length; i += 1) {
     const el = targets[i];
-    el.style.transition =
-      'opacity 155ms cubic-bezier(0.4, 0, 0.2, 1), filter 155ms ease-out';
+    el.style.transition = useBlur
+      ? 'opacity 155ms cubic-bezier(0.4, 0, 0.2, 1), filter 155ms ease-out'
+      : 'opacity 155ms cubic-bezier(0.4, 0, 0.2, 1)';
     el.style.opacity = '0.03';
-    el.style.filter = 'blur(4px)';
+    if (useBlur) el.style.filter = 'blur(4px)';
   }
 
   // Step 2 (at 160ms): Instant scroll jump + synchronous Canvas progress & transient reset
@@ -225,10 +237,11 @@ export function navigateToY(rawTargetY: number): void {
       if (aborted) return;
       for (let i = 0; i < targets.length; i += 1) {
         const el = targets[i];
-        el.style.transition =
-          'opacity 255ms cubic-bezier(0.22, 1, 0.36, 1), filter 255ms cubic-bezier(0.22, 1, 0.36, 1)';
+        el.style.transition = useBlur
+          ? 'opacity 255ms cubic-bezier(0.22, 1, 0.36, 1), filter 255ms cubic-bezier(0.22, 1, 0.36, 1)'
+          : 'opacity 255ms cubic-bezier(0.22, 1, 0.36, 1)';
         el.style.opacity = '1';
-        el.style.filter = 'blur(0px)';
+        if (useBlur) el.style.filter = 'blur(0px)';
       }
 
       endTimer = window.setTimeout(() => {

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_SCROLL_LAMBDA,
+  MAX_CANVAS_PIXELS,
   MAX_DELTA_TIME_SEC,
   RelayDampingController,
+  computeBudgetedDpr,
   stepExponentialDamping,
 } from '../src/engine/core/RelayDirector';
 import {
@@ -285,5 +287,26 @@ describe('RelayTimeline — DOM-driven scroll mapping', () => {
     const exactMaxStep = stepExponentialDamping(0, 1000, DEFAULT_SCROLL_LAMBDA, MAX_DELTA_TIME_SEC);
     expect(clampedStep).toBeCloseTo(exactMaxStep, 10);
     expect(clampedStep).toBeLessThan(1000);
+  });
+
+  it('caps backing-store DPR to stay within the 4.2MP pixel budget and keeps declarative rulerIndex order', () => {
+    // 2560x1440 at DPR 2 = 14.7MP -> automatically downscales DPR so w*h*dpr^2 <= MAX_CANVAS_PIXELS
+    const dprQhd = computeBudgetedDpr(2560, 1440, 2);
+    expect(2560 * 1440 * dprQhd * dprQhd).toBeLessThanOrEqual(MAX_CANVAS_PIXELS + 1);
+    expect(dprQhd).toBeGreaterThanOrEqual(1);
+
+    // 1440x900 at DPR 2 = 5.18MP -> capped cleanly
+    const dprLaptop = computeBudgetedDpr(1440, 900, 2);
+    expect(1440 * 900 * dprLaptop * dprLaptop).toBeLessThanOrEqual(MAX_CANVAS_PIXELS + 1);
+
+    // 390x844 mobile at DPR 3 -> capped to <= 2 (still under 4.2MP)
+    const dprMobile = computeBudgetedDpr(390, 844, 3);
+    expect(dprMobile).toBe(2);
+
+    // Declarative rulerIndex mapping covers stages 0..3 cleanly
+    const rulerIndices = RELAY_SCENE_REGISTRY.map((p) => p.rulerIndex).filter(
+      (n): n is number => typeof n === 'number',
+    );
+    expect(rulerIndices).toEqual([0, 1, 2, 3]);
   });
 });

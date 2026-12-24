@@ -1,6 +1,17 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { loadPersona } from '../src/lib/context';
 import { DICTIONARY, getDictionary } from '../src/lib/i18n';
+
+const PROJECTS_DIR = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+  'src',
+  'content',
+  'projects',
+);
 
 /**
  * Intentionally optional locale-specific subtitle paths:
@@ -99,11 +110,15 @@ describe('i18n parity — zh / en dictionary completeness', () => {
     );
   });
 
-  it('covers every featured project in context/persona.yaml for both zh and en', () => {
+  it('covers every featured project in context/persona.yaml via src/content/projects/*.mdx', () => {
     const persona = loadPersona();
     const projectIds = persona.mode_order.featured_projects.map((p) => p.id).sort();
+    const mdxSlugs = fs
+      .readdirSync(PROJECTS_DIR)
+      .filter((f) => /\.mdx?$/i.test(f))
+      .map((f) => f.replace(/\.mdx?$/i, ''))
+      .sort();
 
-    expect(Object.keys(DICTIONARY.zh.order.caseStudies).sort()).toEqual(projectIds);
-    expect(Object.keys(DICTIONARY.en.order.caseStudies).sort()).toEqual(projectIds);
+    expect(mdxSlugs).toEqual(projectIds);
   });
 });

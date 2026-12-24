@@ -6,7 +6,7 @@ export default function NotFoundView() {
   const isEn = lang === 'en';
 
   return (
-    <main className="relative isolate flex min-h-svh flex-col items-center justify-center px-6 py-24 text-center md:min-h-dvh">
+    <main id="main" className="relative isolate flex min-h-svh flex-col items-center justify-center px-6 py-24 text-center">
       <p
         className="font-mono text-[11px] tracking-[0.2em] uppercase"
         style={{ color: 'var(--accent)' }}

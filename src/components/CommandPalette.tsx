@@ -3,6 +3,7 @@ import { ArrowUpRight, Check, Search, X } from 'lucide-react';
 import { ENABLE_AETHER_MODE } from '../config/features';
 import { copyToClipboard } from '../lib/clipboard';
 import { getDictionary } from '../lib/i18n';
+import { announceStatus } from '../lib/live-announcer';
 import { navigateToSection, navigateToY } from '../lib/navigation';
 import {
   setLang,
@@ -12,7 +13,8 @@ import {
   toggleMode,
   useSiteState,
 } from '../lib/site-state';
-import type { OrderContacts } from '../lib/todo-utils';
+import { assembleEmailContact, type OrderContacts } from '../lib/todo-utils';
+import { useClientEmail } from '../lib/use-client-email';
 import { prefersReducedMotion } from '../lib/view-transition';
 import type { SiteMode } from '../lib/types';
 
@@ -73,6 +75,8 @@ export default function CommandPalette({
 }: CommandPaletteProps) {
   const { mode, themePref, lang } = useSiteState();
   const t = getDictionary(lang).commandPalette;
+  const emailCopiedToast = getDictionary(lang).topNav.emailCopiedToast;
+  const { hasEmail, email: clientEmail } = useClientEmail(contacts);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [query, setQuery] = useState('');
@@ -296,15 +300,20 @@ export default function CommandPalette({
             },
           ]
         : []),
-      ...(contacts?.email
+      ...(hasEmail
         ? [
             {
               id: 'action-copy-email',
               group: 'jump' as const,
-              label: `${t.actions.copyEmail} (${contacts.email})`,
+              label: clientEmail ? `${t.actions.copyEmail} (${clientEmail})` : t.actions.copyEmail,
               keywords: 'copy email mail 邮箱 复制',
               run: () => {
-                void copyToClipboard(contacts.email);
+                const targetEmail = clientEmail || assembleEmailContact(contacts);
+                if (targetEmail) {
+                  void copyToClipboard(targetEmail).then((ok) => {
+                    if (ok) announceStatus(emailCopiedToast);
+                  });
+                }
                 closeModal();
               },
             },
@@ -351,7 +360,7 @@ export default function CommandPalette({
         : []),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [t, mode, themePref, lang, showNotesLink],
+    [t, mode, themePref, lang, showNotesLink, hasEmail, clientEmail],
   );
 
   const filtered = useMemo(() => {

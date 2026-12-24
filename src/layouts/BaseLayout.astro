@@ -1,5 +1,12 @@
 ---
 import { getCollection } from 'astro:content';
+import '@fontsource/inter/400.css';
+import '@fontsource/inter/500.css';
+import '@fontsource/inter/600.css';
+import '@fontsource/inter/700.css';
+import '@fontsource/jetbrains-mono/400.css';
+import '@fontsource/jetbrains-mono/500.css';
+import '@fontsource/jetbrains-mono/600.css';
 import '../styles/global.css';
 import MinimalTopNav from '../components/MinimalTopNav';
 import CommandPalette from '../components/CommandPalette';
@@ -11,6 +18,13 @@ interface Props {
   description?: string;
   showControlBar?: boolean;
   pageType?: 'home' | '404' | 'notes' | 'project' | 'other';
+  ogImage?: string;
+  ogImageAlt?: string;
+  ogType?: 'website' | 'article';
+  publishedTime?: string;
+  modifiedTime?: string;
+  canonicalPath?: string;
+  noindex?: boolean;
 }
 
 const {
@@ -18,15 +32,50 @@ const {
   description = '邓成淦（Chenggan Deng）— 华南农业大学材料科学与工程本科在读。聚焦电化学储能体系与第一性原理计算（ORCA / CP2K）、对抗式多智能体超算自动化流水线与计算机硬件工程。',
   showControlBar = true,
   pageType = 'home',
+  ogImage = '/og-default.png',
+  ogImageAlt = 'Chenggan Deng (邓成淦) — Electrochemistry, First-Principles DFT & Multi-Agent HPC Workflows',
+  ogType = 'website',
+  publishedTime,
+  modifiedTime,
+  canonicalPath,
+  noindex = false,
 } = Astro.props;
 
-const orderContacts = resolveOrderContacts(loadPersona());
+const persona = loadPersona();
+const orderContacts = resolveOrderContacts(persona, import.meta.env.DEV);
 const visibleNotes = (await getCollection('notes')).filter(
   (entry) => import.meta.env.DEV || !entry.data.draft,
 );
 const showNotesLink = visibleNotes.length > 0;
 const currentPath = Astro.url.pathname;
-const canonicalUrl = Astro.site ? new URL(currentPath, Astro.site).toString() : undefined;
+const siteOrigin = Astro.site ?? new URL('https://miaojinqwq.github.io');
+const canonicalUrl = new URL(canonicalPath ?? currentPath, siteOrigin).toString();
+const ogImageUrl = new URL(ogImage, siteOrigin).toString();
+
+const personJsonLd =
+  pageType === 'home'
+    ? {
+        '@context': 'https://schema.org',
+        '@type': 'Person',
+        name: persona.identity.order.name_en,
+        alternateName: persona.identity.order.name_zh,
+        url: new URL('/', siteOrigin).toString(),
+        description: persona.mode_order.bio.en,
+        affiliation: {
+          '@type': 'CollegeOrUniversity',
+          name: 'South China Agricultural University',
+        },
+        knowsAbout: [
+          'Electrochemical Energy Storage',
+          'First-Principles Density Functional Theory',
+          'ORCA',
+          'CP2K',
+          'Multi-Agent HPC Workflows',
+          'PC Hardware Engineering',
+        ],
+        ...(orderContacts.github ? { sameAs: [orderContacts.github] } : {}),
+      }
+    : null;
 ---
 
 <!doctype html>
@@ -43,7 +92,9 @@ const canonicalUrl = Astro.site ? new URL(currentPath, Astro.site).toString() : 
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#FAF9F5" />
+    {noindex && <meta name="robots" content="noindex" />}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <title>{title}</title>
     <script is:inline define:vars={{ enableAether: ENABLE_AETHER_MODE, pageType }}>
       (() => {
@@ -129,25 +180,35 @@ const canonicalUrl = Astro.site ? new URL(currentPath, Astro.site).toString() : 
     </script>
     <meta name="description" content={description} />
     <meta name="author" content="Chenggan Deng (邓成淦)" />
-    {canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
-    <meta property="og:type" content="website" />
+    <link rel="canonical" href={canonicalUrl} />
+    <meta property="og:type" content={ogType} />
     <meta property="og:site_name" content="邓成淦 | Chenggan Deng" />
-    {canonicalUrl && <meta property="og:url" content={canonicalUrl} />}
+    <meta property="og:url" content={canonicalUrl} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
+    <meta property="og:image" content={ogImageUrl} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={ogImageAlt} />
     <meta property="og:locale" content="zh_CN" />
     <meta property="og:locale:alternate" content="en_US" />
-    <meta name="twitter:card" content="summary" />
+    {ogType === 'article' && publishedTime && (
+      <meta property="article:published_time" content={publishedTime} />
+    )}
+    {ogType === 'article' && modifiedTime && (
+      <meta property="article:modified_time" content={modifiedTime} />
+    )}
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
-      rel="stylesheet"
-    />
+    <meta name="twitter:image" content={ogImageUrl} />
+    {personJsonLd && (
+      <script type="application/ld+json" set:html={JSON.stringify(personJsonLd)} />
+    )}
   </head>
   <body>
+    <a id="skip-to-main" href="#main" class="skip-link">跳至正文内容</a>
+    <div id="sr-live-region" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
     {showControlBar && (
       <MinimalTopNav
         client:load

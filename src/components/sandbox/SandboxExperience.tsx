@@ -7,7 +7,7 @@ import { useSiteState } from '../../lib/site-state';
 import { extractTodoHint, filterRealItems, isTodoValue } from '../../lib/todo-utils';
 import type { ProjectCaseItem } from '../../lib/content';
 import type { OrderContacts } from '../../lib/todo-utils';
-import type { MediaManifestData, PersonaData } from '../../lib/types';
+import type { PersonaData } from '../../lib/types';
 import OrderUnifiedRelay from '../order/OrderUnifiedRelay';
 import OrderAboutProfile from '../order/OrderAboutProfile';
 import OrderEditorialIndex from '../order/OrderEditorialIndex';
@@ -18,7 +18,6 @@ import AetherManifesto from '../aether/AetherManifesto';
 
 interface SandboxExperienceProps {
   persona: PersonaData;
-  mediaManifest: MediaManifestData;
   orderContacts: OrderContacts;
   projects: ProjectCaseItem[];
   isDev: boolean;
@@ -46,7 +45,7 @@ export default function SandboxExperience({
   };
 
   return (
-    <main className="relative isolate min-h-dvh">
+    <main id="main" className="relative isolate min-h-svh">
       {/* ==================== MODE 1: ORDER (Personal-First Hero + Single Persistent 3D Relay) ==================== */}
       <div data-mode-view="order" className="relative isolate">
         <OrderUnifiedRelay persona={persona} contacts={orderContacts} />

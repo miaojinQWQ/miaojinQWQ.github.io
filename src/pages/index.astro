@@ -4,16 +4,14 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import SandboxExperience from '../components/sandbox/SandboxExperience';
 import { hasExpandedMdxBody, type ProjectCaseItem } from '../lib/content';
 import {
-  loadMediaManifest,
   loadPersona,
   resolveOrderContacts,
   sanitizePersonaForClient,
 } from '../lib/context';
 
 const rawPersona = loadPersona();
-const orderContacts = resolveOrderContacts(rawPersona);
+const orderContacts = resolveOrderContacts(rawPersona, import.meta.env.DEV);
 const persona = sanitizePersonaForClient(rawPersona, import.meta.env.DEV);
-const mediaManifest = loadMediaManifest();
 
 const projectEntries = (await getCollection('projects')).sort(
   (a, b) => a.data.order - b.data.order,
@@ -43,7 +41,6 @@ const projects: ProjectCaseItem[] = projectEntries.map((entry) => ({
   <SandboxExperience
     client:load
     persona={persona}
-    mediaManifest={mediaManifest}
     orderContacts={orderContacts}
     projects={projects}
     isDev={import.meta.env.DEV}

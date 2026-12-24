@@ -1,13 +1,16 @@
 ---
 import { ENABLE_AETHER_MODE } from '../config/features';
+
+const canonicalHome = new URL('/', Astro.site ?? 'https://miaojinqwq.github.io').toString();
 ---
 
 <!doctype html>
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
     <meta http-equiv="refresh" content="0;url=/" />
-    <link rel="canonical" href="/" />
+    <link rel="canonical" href={canonicalHome} />
     <title>邓成淦 | Chenggan Deng</title>
     <script is:inline define:vars={{ enableAether: ENABLE_AETHER_MODE }}>
       (() => {

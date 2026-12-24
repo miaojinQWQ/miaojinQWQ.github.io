@@ -63,13 +63,20 @@ const note: NoteSummaryItem = {
 ---
 
 <BaseLayout
-  title={`${entry.data.title} · Notes | Chenggan Deng`}
-  description={entry.data.summary}
+  title={`${entry.data.title}${entry.data.title_en ? ` / ${entry.data.title_en}` : ''} · Notes | Chenggan Deng`}
+  description={
+    entry.data.summary_en
+      ? `${entry.data.summary} ${entry.data.summary_en}`
+      : entry.data.summary
+  }
   pageType="notes"
+  ogType="article"
+  publishedTime={entry.data.date.toISOString()}
+  modifiedTime={entry.data.updated?.toISOString()}
 >
   <div class="reading-progress-line" aria-hidden="true" />
 
-  <main class="mx-auto min-h-dvh max-w-6xl px-6 pt-28 pb-28 sm:px-10 sm:pt-36">
+  <main id="main" class="mx-auto min-h-dvh max-w-6xl px-6 pt-28 pb-28 sm:px-10 sm:pt-36">
     <div class="mx-auto grid max-w-5xl grid-cols-1 gap-14 xl:grid-cols-[minmax(0,1fr)_220px]">
       <div class="min-w-0 max-w-[68ch]">
         <NoteArticleHeader client:load note={note} />

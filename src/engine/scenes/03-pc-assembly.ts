@@ -79,6 +79,8 @@ export const pcAssemblyScene: RelayScenePlugin = {
   navAnchor: 'order-hardware',
   trackSelector: '[data-relay-scene="pc-assembly"]',
   trackMode: 'sticky',
+  rulerIndex: 3,
+  rulerHandoff: (scene) => scene.incomingProgress >= 0.58,
   defaultJumpProgress: 0.16,
 
   getFanDriveRate(scene: SceneTimelineState): number {

@@ -33,6 +33,7 @@ const notes: NoteSummaryItem[] = visibleEntries.map((entry) => ({
   title="技术笔记 · 邓成淦 | Chenggan Deng"
   description="第一性原理计算（ORCA / CP2K）、多智能体超算工程与桌面硬件维护技术笔记专栏。"
   pageType="notes"
+  noindex={notes.length === 0}
 >
   <NotesListView client:load notes={notes} />
 </BaseLayout>

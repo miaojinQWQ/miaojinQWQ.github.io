@@ -20,6 +20,10 @@ export const MAX_DELTA_TIME_SEC = 0.05;
 export const DEFAULT_SCROLL_LAMBDA = 8.5;
 export const NAV_BOOST_SCROLL_LAMBDA = 22.0;
 export const POINTER_LAMBDA = 7.2;
+/** Cap total 2D canvas backing-store pixels (~4.2 MP / ~16.8 MB) to avoid ProMotion/HiDPI memory pressure */
+export const MAX_CANVAS_PIXELS = 4_200_000;
+const IDLE_STREAK_THRESHOLD = 30;
+const IDLE_FRAME_INTERVAL_MS = 1000 / 24;
 
 /**
  * Frame-rate independent exponential damping step with strict dt upper-bound guard.
@@ -36,9 +40,19 @@ export function stepExponentialDamping(
 }
 
 /**
+ * Computes effective DPR capped at 2 and bounded by the pixel budget.
+ */
+export function computeBudgetedDpr(cssWidth: number, cssHeight: number, rawDpr: number): number {
+  const capped = Math.min(Math.max(1, rawDpr || 1), 2);
+  const pixels = Math.max(1, cssWidth) * Math.max(1, cssHeight);
+  if (pixels * capped * capped <= MAX_CANVAS_PIXELS) {
+    return capped;
+  }
+  return clamp(Math.sqrt(MAX_CANVAS_PIXELS / pixels), 1, capped);
+}
+
+/**
  * Headless scroll & pointer damping controller shared by RelayDirector and unit tests.
- * Supports smooth exponential tracking, boosted short-span nav tracking, and
- * instantaneous zero-lag synchronization after long-distance Cinema Cut jumps.
  */
 export class RelayDampingController {
   public targetScrollY: number;
@@ -104,23 +118,23 @@ export interface RelayDirectorOptions {
   plugins: readonly RelayScenePlugin[];
   getSiteState: () => RelaySiteSnapshot;
   getHudBindings?: () => RelayHudBindings;
-  /** Optional container observed for `contentvisibilityautostatechange` background pausing */
-  contentVisibilityTarget?: HTMLElement | null;
-  /** Ordered top-level nav section IDs used to highlight MinimalTopNav */
-  topNavSectionIds?: readonly string[];
+  /** Container observed via IntersectionObserver to pause rAF when off-screen */
+  tracksContainer?: HTMLElement | null;
+  /** Additional reading-zone section IDs combined with plugin navAnchors for top-nav highlighting */
+  readingSectionIds?: readonly string[];
+  reducedMotion?: boolean;
   root?: ParentNode;
 }
 
 /**
  * Central orchestrator for the unified full-viewport 3D relay engine.
  * Owns:
- *  - requestAnimationFrame loop & auto-sleep when hidden, off-mode, content-skipped, or past end
+ *  - requestAnimationFrame loop with idle 24fps throttle & offscreen/hidden/context-lost auto-sleep
  *  - Frame-rate independent exponential damping with dt <= 50ms protection
- *  - DPR scaling (capped at 2) with mobile URL-bar vertical-jitter lock
- *  - Mouse parallax damping & monotonic idle/fan clocks
- *  - Cached DOM track timeline via ResizeObserver (zero per-frame layout reflow)
- *  - Sequential plugin lifecycle (init / onEnter / onExit / render / updateHud / dispose)
- *  - Cinema Cut navigation bridge & stage jump controller
+ *  - Pixel-budgeted DPR scaling (<= 4.2MP) + ResizeObserver on canvas + coarse-pointer URL-bar jitter lock
+ *  - Orientation / visualViewport 2-frame delayed re-measure & bfcache pageshow recovery
+ *  - Ordered scene lifecycle (reverse onExit -> forward onEnter -> render -> updateHud)
+ *  - Data-driven ruler highlight & Cinema Cut navigation bridge + bitmap zeroing on dispose()
  */
 export class RelayDirector {
   private readonly canvas: HTMLCanvasElement;
@@ -130,8 +144,9 @@ export class RelayDirector {
   private readonly damping: RelayDampingController;
   private readonly getSiteState: () => RelaySiteSnapshot;
   private readonly getHudBindings?: () => RelayHudBindings;
-  private readonly contentVisibilityTarget: HTMLElement | null;
+  private readonly tracksContainer: HTMLElement | null;
   private readonly topNavSectionIds: readonly string[];
+  private readonly reducedMotion: boolean;
   private readonly root: ParentNode;
 
   private w = 1;
@@ -140,10 +155,15 @@ export class RelayDirector {
   private idleTime = 0;
   private fanTime = 0;
   private rafId = 0;
+  private settleRaf1 = 0;
+  private settleRaf2 = 0;
   private lastNow = 0;
+  private lastIdleDrawNow = 0;
+  private idleStreakFrames = 0;
   private isRunning = false;
   private isDisposed = false;
-  private isContentSkipped = false;
+  private isTracksOffscreen = false;
+  private isContextLost = false;
 
   private activePluginIds = new Set<string>();
   private lastHudScrollY = Number.NaN;
@@ -153,6 +173,8 @@ export class RelayDirector {
 
   private navSectionTops: { id: string; top: number }[] = [];
   private mutationObserver: MutationObserver | null = null;
+  private canvasResizeObserver: ResizeObserver | null = null;
+  private tracksIntersectionObserver: IntersectionObserver | null = null;
   private unregisterNavBridge: (() => void) | null = null;
   private cleanupListeners: (() => void)[] = [];
 
@@ -166,15 +188,32 @@ export class RelayDirector {
     this.plugins = options.plugins;
     this.getSiteState = options.getSiteState;
     this.getHudBindings = options.getHudBindings;
-    this.contentVisibilityTarget = options.contentVisibilityTarget ?? null;
-    this.topNavSectionIds = options.topNavSectionIds ?? [
-      'order-hero',
-      'order-dft',
+    this.tracksContainer = options.tracksContainer ?? null;
+    this.reducedMotion = Boolean(options.reducedMotion);
+    this.root = options.root ?? document;
+
+    // Derive top-nav section IDs dynamically from plugin navAnchors + reading-zone anchors
+    const readingIds = options.readingSectionIds ?? [
       'order-profile',
       'order-index',
       'order-connect',
     ];
-    this.root = options.root ?? document;
+    const derivedTopNav: string[] = [];
+    const seen = new Set<string>();
+    const addUnique = (id: string) => {
+      if (id && !seen.has(id)) {
+        seen.add(id);
+        derivedTopNav.push(id);
+      }
+    };
+    // First two scene navAnchors (Hero + Research/DFT track) + reading anchors
+    for (let i = 0; i < Math.min(2, this.plugins.length); i += 1) {
+      addUnique(this.plugins[i].navAnchor);
+    }
+    for (let i = 0; i < readingIds.length; i += 1) {
+      addUnique(readingIds[i]);
+    }
+    this.topNavSectionIds = derivedTopNav;
 
     this.timeline = new RelayTimeline(this.plugins);
     const initialY = typeof window !== 'undefined' ? window.scrollY : 0;
@@ -191,7 +230,7 @@ export class RelayDirector {
         this.measureTopNavSections();
         this.damping.setTargetScrollY(window.scrollY);
         this.syncTopNavActiveSection();
-        this.ensureRunning();
+        this.wakeFromIdle();
       },
       () => this.h,
     );
@@ -208,26 +247,29 @@ export class RelayDirector {
         this.measureTopNavSections();
         this.damping.syncImmediate(window.scrollY, Boolean(opts?.clearTransients));
         this.syncTopNavActiveSection();
+        this.idleStreakFrames = 0;
         this.renderCurrentFrame(0.016, Boolean(opts?.clearTransients), true);
         this.ensureRunning();
       },
       setNavBoost: (active) => {
         this.damping.navBoost = active;
-        if (active) this.ensureRunning();
+        if (active) this.wakeFromIdle();
       },
     });
 
     const onScroll = () => {
       this.damping.setTargetScrollY(window.scrollY);
       this.syncTopNavActiveSection();
-      this.ensureRunning();
+      this.wakeFromIdle();
     };
 
+    // Only track real mouse hover parallax; ignore touch taps so canvas never jolts
     const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType && e.pointerType !== 'mouse') return;
       const nx = (e.clientX / Math.max(1, this.w)) * 2 - 1;
       const ny = (e.clientY / Math.max(1, this.h)) * 2 - 1;
       this.damping.setTargetPointer(nx, ny);
-      this.ensureRunning();
+      this.wakeFromIdle();
     };
 
     const onResize = () => {
@@ -236,6 +278,49 @@ export class RelayDirector {
       this.measureTopNavSections();
       this.damping.setTargetScrollY(window.scrollY);
       this.syncTopNavActiveSection();
+      this.wakeFromIdle();
+    };
+
+    const scheduleDelayedRemeasure = () => {
+      cancelAnimationFrame(this.settleRaf1);
+      cancelAnimationFrame(this.settleRaf2);
+      this.settleRaf1 = requestAnimationFrame(() => {
+        this.settleRaf2 = requestAnimationFrame(() => {
+          if (this.isDisposed) return;
+          this.resize(true);
+          this.timeline.measureFromDOM(this.root, this.h);
+          this.measureTopNavSections();
+          this.damping.setTargetScrollY(window.scrollY);
+          this.syncTopNavActiveSection();
+          this.idleStreakFrames = 0;
+          this.renderCurrentFrame(0.016, false, true);
+          this.ensureRunning();
+        });
+      });
+    };
+
+    const onOrientationChange = () => {
+      scheduleDelayedRemeasure();
+    };
+
+    const onVisualViewportResize = () => {
+      // Handle zoom / iPad split-view / landscape toolbar settles cleanly
+      const isCoarse = window.matchMedia('(pointer: coarse)').matches;
+      const nextW = Math.max(1, Math.round(this.canvas.clientWidth || window.innerWidth));
+      if (!isCoarse || nextW !== this.w) {
+        scheduleDelayedRemeasure();
+      }
+    };
+
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      this.resize(true);
+      this.timeline.measureFromDOM(this.root, this.h);
+      this.measureTopNavSections();
+      this.damping.syncImmediate(window.scrollY, true);
+      this.syncTopNavActiveSection();
+      this.idleStreakFrames = 0;
+      this.renderCurrentFrame(0.016, true, true);
       this.ensureRunning();
     };
 
@@ -246,47 +331,86 @@ export class RelayDirector {
       }
     };
 
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      this.isContextLost = true;
+      this.isRunning = false;
+      cancelAnimationFrame(this.rafId);
+    };
+
+    const onContextRestored = () => {
+      this.isContextLost = false;
+      this.resize(true);
+      this.idleStreakFrames = 0;
+      this.renderCurrentFrame(0.016, false, true);
+      this.ensureRunning();
+    };
+
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener('resize', onResize, { passive: true });
+    window.addEventListener('orientationchange', onOrientationChange, { passive: true });
+    window.addEventListener('pageshow', onPageShow);
     document.addEventListener('visibilitychange', onVisibilityChange);
+    window.visualViewport?.addEventListener('resize', onVisualViewportResize);
+    this.canvas.addEventListener('contextlost', onContextLost);
+    this.canvas.addEventListener('contextrestored', onContextRestored);
 
     this.cleanupListeners.push(() => {
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onOrientationChange);
+      window.removeEventListener('pageshow', onPageShow);
       document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.visualViewport?.removeEventListener('resize', onVisualViewportResize);
+      this.canvas.removeEventListener('contextlost', onContextLost);
+      this.canvas.removeEventListener('contextrestored', onContextRestored);
     });
 
-    // Efficient Background Processing: pause rAF if browser skips rendering via content-visibility
-    if (this.contentVisibilityTarget) {
-      const onContentVisibility = (event: Event) => {
-        const skipped = Boolean((event as Event & { skipped?: boolean }).skipped);
-        this.isContentSkipped = skipped;
-        if (!skipped) {
-          this.lastNow = performance.now();
-          this.ensureRunning();
-        }
-      };
-      this.contentVisibilityTarget.addEventListener(
-        'contentvisibilityautostatechange',
-        onContentVisibility,
-      );
-      this.cleanupListeners.push(() => {
-        this.contentVisibilityTarget?.removeEventListener(
-          'contentvisibilityautostatechange',
-          onContentVisibility,
-        );
+    // Observe canvas directly via ResizeObserver (preferring devicePixelContentBoxSize for DPR changes)
+    if (typeof ResizeObserver !== 'undefined') {
+      this.canvasResizeObserver = new ResizeObserver((entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        const dpBox = entry.devicePixelContentBoxSize?.[0];
+        const nextCssW = Math.max(1, Math.round(entry.contentRect.width || this.canvas.clientWidth || window.innerWidth));
+        const nextCssH = Math.max(1, Math.round(entry.contentRect.height || this.canvas.clientHeight || window.innerHeight));
+        const observedDpr =
+          dpBox && nextCssW > 0 ? dpBox.inlineSize / nextCssW : window.devicePixelRatio || 1;
+        this.resize(false, nextCssW, nextCssH, observedDpr);
+        this.timeline.measureFromDOM(this.root, this.h);
+        this.measureTopNavSections();
+        this.wakeFromIdle();
       });
+      try {
+        this.canvasResizeObserver.observe(this.canvas, { box: 'device-pixel-content-box' });
+      } catch {
+        this.canvasResizeObserver.observe(this.canvas);
+      }
+    }
+
+    // Pause rAF cleanly whenever the entire 3D relay tracks container scrolls off-screen
+    if (this.tracksContainer && typeof IntersectionObserver !== 'undefined') {
+      this.tracksIntersectionObserver = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (!entry) return;
+          const offscreen = !entry.isIntersecting;
+          this.isTracksOffscreen = offscreen;
+          if (!offscreen) {
+            this.lastNow = performance.now();
+            this.ensureRunning();
+          }
+        },
+        { rootMargin: '160px 0px' },
+      );
+      this.tracksIntersectionObserver.observe(this.tracksContainer);
     }
 
     // Immediate canvas & HUD redraw on data-mode / data-theme / data-lang mutations
     this.mutationObserver = new MutationObserver(() => {
-      this.lastHudLang = '';
-      this.lastHudDark = null;
-      this.syncTopNavActiveSection();
-      this.renderCurrentFrame(0.016, false, true);
-      this.ensureRunning();
+      this.refreshHud();
     });
     this.mutationObserver.observe(document.documentElement, {
       attributes: true,
@@ -300,8 +424,21 @@ export class RelayDirector {
   }
 
   /**
-   * Jumps cleanly to a registered scene ID (or index) using the cached DOM timeline
-   * and the cinematic `navigateToY` controller.
+   * Forces synchronous HUD + Canvas re-evaluation (invoked after React lang/theme commit
+   * to prevent dual-write races on imperative HUD labels).
+   */
+  public refreshHud(): void {
+    if (this.isDisposed) return;
+    this.lastHudLang = '';
+    this.lastHudDark = null;
+    this.syncTopNavActiveSection();
+    this.idleStreakFrames = 0;
+    this.renderCurrentFrame(0.016, false, true);
+    this.ensureRunning();
+  }
+
+  /**
+   * Jumps cleanly to a registered scene ID using the cached DOM timeline.
    */
   public jumpToScene(sceneIdOrIndex: string | number, localProgress?: number): void {
     const plugin =
@@ -317,6 +454,15 @@ export class RelayDirector {
     }
   }
 
+  /**
+   * Jumps cleanly by declarative `rulerIndex`, decoupled from plugin array ordering.
+   */
+  public jumpToRulerIndex(rulerIdx: number): void {
+    const plugin = this.plugins.find((p) => p.rulerIndex === rulerIdx) ?? this.plugins[rulerIdx];
+    if (!plugin) return;
+    this.jumpToScene(plugin.id);
+  }
+
   public getTimeline(): RelayTimeline {
     return this.timeline;
   }
@@ -326,12 +472,20 @@ export class RelayDirector {
     this.isDisposed = true;
     this.isRunning = false;
     cancelAnimationFrame(this.rafId);
+    cancelAnimationFrame(this.settleRaf1);
+    cancelAnimationFrame(this.settleRaf2);
 
     this.unregisterNavBridge?.();
     this.unregisterNavBridge = null;
 
     this.mutationObserver?.disconnect();
     this.mutationObserver = null;
+
+    this.canvasResizeObserver?.disconnect();
+    this.canvasResizeObserver = null;
+
+    this.tracksIntersectionObserver?.disconnect();
+    this.tracksIntersectionObserver = null;
 
     this.timeline.disconnectObserver();
 
@@ -344,22 +498,45 @@ export class RelayDirector {
       this.plugins[i].dispose?.();
     }
     this.activePluginIds.clear();
+
+    // Release 2D backing store memory immediately on unmount
+    this.canvas.width = 0;
+    this.canvas.height = 0;
   }
 
-  private resize(force = false): void {
-    const nextW = Math.max(1, Math.round(this.canvas.clientWidth || window.innerWidth));
-    const nextH = Math.max(1, Math.round(this.canvas.clientHeight || window.innerHeight));
+  private wakeFromIdle(): void {
+    this.idleStreakFrames = 0;
+    this.ensureRunning();
+  }
 
-    // Lock mobile viewport height against iOS Safari / WeChat URL-bar collapse jitter
-    if (!force && nextW < 768 && nextW === this.w && Math.abs(nextH - this.h) < 120) {
+  private resize(
+    force = false,
+    overrideW?: number,
+    overrideH?: number,
+    overrideDpr?: number,
+  ): void {
+    const nextW = Math.max(1, Math.round(overrideW ?? (this.canvas.clientWidth || window.innerWidth)));
+    const nextH = Math.max(1, Math.round(overrideH ?? (this.canvas.clientHeight || window.innerHeight)));
+    const isCoarse = window.matchMedia('(pointer: coarse)').matches;
+
+    // Coarse-pointer (phone portrait/landscape & iPad) URL-bar collapse jitter lock
+    if (!force && isCoarse && nextW === this.w && Math.abs(nextH - this.h) < 160) {
       return;
     }
 
+    const nextDpr = computeBudgetedDpr(nextW, nextH, overrideDpr ?? (window.devicePixelRatio || 1));
+    const backingW = Math.max(1, Math.round(nextW * nextDpr));
+    const backingH = Math.max(1, Math.round(nextH * nextDpr));
+
     this.w = nextW;
     this.h = nextH;
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.canvas.width = Math.round(this.w * this.dpr);
-    this.canvas.height = Math.round(this.h * this.dpr);
+    this.dpr = nextDpr;
+
+    // Avoid redundant backing-store reallocation & canvas clear when physical dimensions match
+    if (this.canvas.width !== backingW || this.canvas.height !== backingH) {
+      this.canvas.width = backingW;
+      this.canvas.height = backingH;
+    }
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
   }
 
@@ -397,7 +574,7 @@ export class RelayDirector {
       h: this.h,
       lang,
       palette: createThemePalette(isDark),
-      reducedMotion: false,
+      reducedMotion: this.reducedMotion,
     };
   }
 
@@ -405,7 +582,8 @@ export class RelayDirector {
     if (
       this.isDisposed ||
       this.isRunning ||
-      this.isContentSkipped ||
+      this.isContextLost ||
+      this.isTracksOffscreen ||
       document.hidden ||
       this.getSiteState().mode !== 'order'
     ) {
@@ -419,7 +597,8 @@ export class RelayDirector {
   private readonly tick = (now: number): void => {
     if (
       this.isDisposed ||
-      this.isContentSkipped ||
+      this.isContextLost ||
+      this.isTracksOffscreen ||
       document.hidden ||
       this.getSiteState().mode !== 'order'
     ) {
@@ -427,10 +606,33 @@ export class RelayDirector {
       return;
     }
 
+    this.damping.setTargetScrollY(window.scrollY);
+
+    const scrollSettled = Math.abs(this.damping.targetScrollY - this.damping.smoothScrollY) < 0.5;
+    const pointerSettled =
+      Math.abs(this.damping.targetPx - this.damping.px) +
+        Math.abs(this.damping.targetPy - this.damping.py) <
+      0.002;
+
+    // Throttle resting ambient loop to <= 24fps after 30 settled frames to save mobile battery
+    if (this.idleStreakFrames >= IDLE_STREAK_THRESHOLD && scrollSettled && pointerSettled) {
+      const saveData = Boolean(
+        (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData,
+      );
+      if (saveData) {
+        this.isRunning = false;
+        return;
+      }
+      if (now - this.lastIdleDrawNow < IDLE_FRAME_INTERVAL_MS) {
+        this.rafId = requestAnimationFrame(this.tick);
+        return;
+      }
+      this.lastIdleDrawNow = now;
+    }
+
     const rawDt = (now - this.lastNow) / 1000;
     this.lastNow = now;
 
-    this.damping.setTargetScrollY(window.scrollY);
     const { dt, suppressTransients } = this.damping.step(rawDt);
 
     // Strictly monotonic idle clock (decoupled from scroll jumps)
@@ -448,6 +650,12 @@ export class RelayDirector {
       }
     }
     this.fanTime += dt * maxFanDrive;
+
+    if (scrollSettled && pointerSettled && maxFanDrive < 0.01 && !this.damping.navBoost) {
+      this.idleStreakFrames += 1;
+    } else {
+      this.idleStreakFrames = 0;
+    }
 
     const keepRunning = this.renderCurrentFrame(dt, suppressTransients, false, snap);
     if (!keepRunning) {
@@ -467,7 +675,10 @@ export class RelayDirector {
     const { isDark, lang } = this.getSiteState();
     const palette = createThemePalette(isDark);
     const timeline = preEvaluated ?? this.timeline.evaluate(this.damping.smoothScrollY);
-    const targetTimeline = this.timeline.evaluate(this.damping.targetScrollY);
+    const targetTimeline =
+      Math.abs(this.damping.targetScrollY - this.damping.smoothScrollY) >= 0.5
+        ? this.timeline.evaluate(this.damping.targetScrollY)
+        : timeline;
 
     this.ctx.clearRect(0, 0, this.w, this.h);
 
@@ -495,22 +706,29 @@ export class RelayDirector {
       h: this.h,
       lang,
       palette,
-      reducedMotion: false,
+      reducedMotion: this.reducedMotion,
     };
 
-    // Execute every registered plugin in strict order, carrying the HandoffState baton forward
+    // Lifecycle Pass 1 (reverse order): fire all onExit hooks cleanly before any onEnter
+    for (let i = this.plugins.length - 1; i >= 0; i -= 1) {
+      const plugin = this.plugins[i];
+      const sceneState = timeline.byId[plugin.id];
+      if (!sceneState) continue;
+      if (!sceneState.isActive && this.activePluginIds.has(plugin.id)) {
+        this.activePluginIds.delete(plugin.id);
+        plugin.onExit?.(lifecycleCtx, handoff);
+      }
+    }
+
+    // Lifecycle Pass 2 (forward order): fire onEnter, execute render pass & HUD sync
     for (let i = 0; i < this.plugins.length; i += 1) {
       const plugin = this.plugins[i];
       const sceneState = timeline.byId[plugin.id];
       if (!sceneState) continue;
 
-      const wasActive = this.activePluginIds.has(plugin.id);
-      if (sceneState.isActive && !wasActive) {
+      if (sceneState.isActive && !this.activePluginIds.has(plugin.id)) {
         this.activePluginIds.add(plugin.id);
         plugin.onEnter?.(lifecycleCtx, handoff);
-      } else if (!sceneState.isActive && wasActive) {
-        this.activePluginIds.delete(plugin.id);
-        plugin.onExit?.(lifecycleCtx, handoff);
       }
 
       const prevScene = i > 0 ? (timeline.byId[this.plugins[i - 1].id] ?? null) : null;
@@ -527,7 +745,7 @@ export class RelayDirector {
         py: this.damping.py,
         palette,
         lang,
-        reducedMotion: false,
+        reducedMotion: this.reducedMotion,
         suppressTransients,
         scene: sceneState,
         prevScene,
@@ -581,7 +799,7 @@ export class RelayDirector {
           py: this.damping.py,
           palette,
           lang,
-          reducedMotion: false,
+          reducedMotion: this.reducedMotion,
           suppressTransients,
           scene: sceneState,
           prevScene,
@@ -607,20 +825,35 @@ export class RelayDirector {
     const rulerCount = hud.rulerButtons.length;
     if (rulerCount === 0) return;
 
-    // Derive discrete active ruler index strictly from DOM timeline states
-    let stageNow = Math.min(rulerCount - 1, Math.max(0, timeline.activeSceneIndex));
-    const s0 = timeline.scenes[0];
-    if (stageNow === 0 && s0 && s0.localProgress >= 0.857 && rulerCount > 1) {
-      stageNow = 1;
+    // Data-driven active ruler index derived from plugins' rulerIndex & rulerHandoff
+    let stageNow = 0;
+    const activePlugin = this.plugins[timeline.activeSceneIndex];
+    if (activePlugin && typeof activePlugin.rulerIndex === 'number') {
+      stageNow = activePlugin.rulerIndex;
+    } else if (timeline.activeSceneIndex >= 0) {
+      // Fallback to nearest preceding plugin with a rulerIndex (e.g. outro-settle -> last stage)
+      for (let i = Math.min(timeline.activeSceneIndex, this.plugins.length - 1); i >= 0; i -= 1) {
+        const ri = this.plugins[i].rulerIndex;
+        if (typeof ri === 'number') {
+          stageNow = ri;
+          break;
+        }
+      }
     }
-    const s2 = timeline.scenes[2];
-    if (stageNow === 1 && s2 && s2.preEntryProgress >= 0.57 && rulerCount > 2) {
-      stageNow = 2;
+
+    // Apply declarative early handoff thresholds from plugins
+    for (let i = 0; i < this.plugins.length; i += 1) {
+      const plugin = this.plugins[i];
+      if (typeof plugin.rulerIndex !== 'number' || !plugin.rulerHandoff) continue;
+      const sceneState = timeline.byId[plugin.id];
+      if (!sceneState) continue;
+      const prevState = i > 0 ? (timeline.byId[this.plugins[i - 1].id] ?? null) : null;
+      if (plugin.rulerHandoff(sceneState, prevState) && plugin.rulerIndex > stageNow) {
+        stageNow = plugin.rulerIndex;
+      }
     }
-    const s3 = timeline.scenes[3];
-    if (stageNow === 2 && s3 && s3.incomingProgress >= 0.58 && rulerCount > 3) {
-      stageNow = 3;
-    }
+
+    stageNow = clamp(stageNow, 0, rulerCount - 1);
 
     if (force || stageNow !== this.lastRulerStage) {
       this.lastRulerStage = stageNow;
@@ -630,7 +863,6 @@ export class RelayDirector {
         const isCurrent = i === stageNow;
         if (btn) {
           btn.style.color = isCurrent ? 'var(--accent)' : 'var(--text-tertiary)';
-          btn.style.opacity = isCurrent ? '1' : '0.62';
         }
         if (dot) {
           dot.style.backgroundColor = isCurrent ? 'var(--accent)' : 'var(--anchor-dot)';
@@ -653,11 +885,18 @@ export function renderStaticRelayFrame(
   lang: SiteLang,
 ): void {
   const rect = canvas.getBoundingClientRect();
+  if (rect.width < 2 || rect.height < 2) return;
+
   const w = Math.max(1, Math.round(rect.width));
   const h = Math.max(1, Math.round(rect.height));
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = Math.round(w * dpr);
-  canvas.height = Math.round(h * dpr);
+  const dpr = computeBudgetedDpr(w, h, window.devicePixelRatio || 1);
+  const backingW = Math.round(w * dpr);
+  const backingH = Math.round(h * dpr);
+
+  if (canvas.width !== backingW || canvas.height !== backingH) {
+    canvas.width = backingW;
+    canvas.height = backingH;
+  }
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 

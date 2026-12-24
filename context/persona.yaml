@@ -17,7 +17,7 @@ identity:
     location_zh: "中国 · 广州"
     location_en: "Guangzhou, China"
     affiliation_zh: "华南农业大学 · 材料科学与工程（本科）"
-    affiliation_en: "B.Eng. Candidate in Materials Science & Engineering, South China Agricultural University"
+    affiliation_en: "B.Eng. student in Materials Science and Engineering, South China Agricultural University (SCAU)"
   aether:
     handle: "AETHER"
     tagline: "[TODO: 写一句最代表个人状态或价值观的签名]"
@@ -44,7 +44,7 @@ mode_order:
 
   headline:
     zh: "电化学储能、第一性原理计算，与工程化的 AI 科研工作流。"
-    en: "Electrochemical Energy Storage, First-Principles Simulation, and Engineered AI Research Workflows."
+    en: "Electrochemical energy storage, first-principles modeling, and engineered AI research workflows."
 
   bio:
     zh: "材料科学与工程本科生，专注于电化学储能体系的实验表征与第一性原理计算（DFT），同时构建可复现的多智能体计算审计流水线，并长期保持对计算机硬件架构与电子设备的深度工程实践。"
@@ -65,7 +65,7 @@ mode_order:
       title_zh: "以对抗式多智能体审计，重塑超算自动化工作流。"
       title_en: "Adversarial Multi-Agent Auditing for Autonomous HPC Workflows."
       summary_zh: "面向周期性 DFT 计算构建多 Agent 交叉辩论与双盲对标协议；作业起算前执行口径封板与防烧钱提交护栏（submit_guard），产出后自动运行五步周期性物理验收（check_cp2k：身份口径、收敛性、几何与周期镜像防撞、BSSE/物理设定、算术与血缘归档），在接入 Slurm 超算集群前系统性拦截软件环境、数值与物理设定隐患。"
-      summary_en: "Engineered an adversarial multi-agent debate and double-blind benchmarking protocol for periodic DFT workflows. Inputs pass specification freeze and pre-flight cost/environment guardrails (submit_guard) prior to submission, while outputs undergo an automated five-step periodic physics audit (check_cp2k: spec identity, convergence, periodic image-clash inspection, BSSE/dispersion/vacuum physics rules, and arithmetic lineage archiving) before Slurm HPC execution."
+      summary_en: "Designed an adversarial multi-agent protocol—cross-examination plus double-blind benchmarking—for periodic DFT. Before submission, inputs pass a spec freeze and the submit_guard pre-flight gate (core-hour budget, environment, input integrity); after each run, check_cp2k applies a five-gate physics audit (spec conformance, convergence, minimum-image separation, BSSE/dispersion/vacuum rules, arithmetic and provenance)."
       keywords: ["Cross-Debate & Spec Freeze", "Pre-Flight Cost & Env Guard", "5-Step Periodic Physics Audit", "Cross-Engine Verification"]
 
     - tier: 3
@@ -73,14 +73,14 @@ mode_order:
       title_zh: "计算机维护与电子硬件深度实践"
       title_en: "Computer Maintenance & Electronics Craft"
       summary_zh: "校计算机维护队成员；熟悉桌面级 PC 硬件选型装机、BIOS 与固件调优、故障定位诊断、跨网段远程唤醒（WOL）与底层网络路由，对消费电子与音频硬件保持长期拆解式理解。"
-      summary_en: "Member of SCAU Computer Maintenance Team; hands-on experience in PC hardware troubleshooting, BIOS/firmware tuning, Wake-on-LAN remote infrastructure, custom traffic routing, and deep technical evaluation of consumer electronics."
+      summary_en: "Member of the SCAU Computer Maintenance Team. Hands-on with PC hardware diagnostics, BIOS/firmware tuning, Wake-on-LAN remote access, policy-based routing, and teardown-level evaluation of consumer electronics."
       keywords: ["Hardware Diagnostics", "BIOS & Firmware", "Networking / WOL", "Consumer Electronics"]
 
   featured_projects:
     - id: "periodic-dft-audit"
       tier: 1
       title_zh: "面向超算的周期性 DFT 自动化与多模型盲审流水线"
-      title_en: "Automated Periodic DFT & Multi-Model Blind Audit Pipeline for HPC"
+      title_en: "Automated Periodic DFT & Multi-Agent Blind Audit Pipeline for HPC"
       status: "In Progress"
       summary_zh: "基于 CP2K 2023.2 与 Slurm 超算架构构建「多 Agent 交叉辩论 → 提交前护栏（submit_guard） → 五步周期性物理自动审计（check_cp2k） → 跨引擎交叉仲裁与血缘归档」全链路质量保障流水线。"
       summary_en: "End-to-end periodic DFT quality assurance pipeline built on CP2K 2023.2 and Slurm HPC: Multi-Agent Cross-Debate & Spec Freeze → Pre-Flight Guardrail (submit_guard) → 5-Step Periodic Physics Audit (check_cp2k) → Cross-Engine Arbitration & Lineage Archiving."

@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { Check, Mail, Menu, Moon, Sun } from 'lucide-react';
 import { ENABLE_AETHER_MODE } from '../config/features';
 import { copyToClipboard } from '../lib/clipboard';
 import { getDictionary } from '../lib/i18n';
+import { announceStatus } from '../lib/live-announcer';
 import {
   getActiveNavSection,
   navigateToSection,
@@ -16,7 +17,8 @@ import {
   toggleOrderTheme,
   useSiteState,
 } from '../lib/site-state';
-import type { OrderContacts } from '../lib/todo-utils';
+import { assembleEmailContact, type OrderContacts } from '../lib/todo-utils';
+import { useClientEmail } from '../lib/use-client-email';
 
 interface MinimalTopNavProps {
   contacts?: OrderContacts;
@@ -48,6 +50,7 @@ export default function MinimalTopNav({
   const isOrder = !ENABLE_AETHER_MODE || mode === 'order';
   const isDark = resolvedOrderTheme === 'dark';
   const isNotesRoute = currentPath.startsWith('/notes');
+  const { hasEmail, email: clientEmail } = useClientEmail(contacts);
   const [copied, setCopied] = useState(false);
   // Start null on SSR & initial hydration pass for zero hydration mismatch; sync in effect
   const [activeNavId, setActiveNavId] = useState<string | null>(null);
@@ -60,72 +63,81 @@ export default function MinimalTopNav({
     });
   }, []);
 
-  const scrollToId = (id: string) => {
-    navigateToSection(id, { fallbackMode: isOrder ? 'order' : 'aether' });
+  const isPlainClick = (e: MouseEvent<HTMLAnchorElement>): boolean =>
+    e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+
+  const handleSectionLinkClick = (e: MouseEvent<HTMLAnchorElement>, id: string) => {
+    if (!isPlainClick(e)) return;
+    if (typeof window !== 'undefined' && window.location.pathname === '/') {
+      e.preventDefault();
+      navigateToSection(id, { fallbackMode: isOrder ? 'order' : 'aether' });
+    }
   };
 
-  const handleBrandClick = () => {
-    if (typeof window !== 'undefined' && window.location.pathname !== '/') {
-      window.location.href = '/';
-      return;
+  const handleBrandClick = (e: MouseEvent<HTMLAnchorElement>) => {
+    if (!isPlainClick(e)) return;
+    if (typeof window !== 'undefined' && window.location.pathname === '/') {
+      e.preventDefault();
+      navigateToY(0);
     }
-    navigateToY(0);
   };
 
   const handleCopyEmail = async () => {
-    if (!contacts?.email) return;
-    const ok = await copyToClipboard(contacts.email);
+    const targetEmail = clientEmail || assembleEmailContact(contacts);
+    if (!targetEmail) return;
+    const ok = await copyToClipboard(targetEmail);
     if (!ok) return;
     setCopied(true);
+    announceStatus(t.emailCopiedToast);
     window.setTimeout(() => setCopied(false), 2000);
   };
 
   const navLinks = isOrder ? t.orderLinks : t.aetherLinks;
-  const brandLabel = isOrder ? (lang === 'zh' ? '邓成淦' : 'Chenggan Deng') : '淼金QWQ';
+  const brandLabel = isOrder ? (lang === 'zh' ? '邓成淦' : 'Chenggan Deng') : 'AETHER';
 
   return (
     <header className="minimal-topnav fixed inset-x-0 top-0 z-40 h-12 w-full">
       <nav
-        aria-label="Primary navigation"
+        aria-label={t.navAria}
         className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-8"
       >
         {/* Left: Minimal Wordmark */}
-        <button
-          type="button"
+        <a
+          href="/"
           onClick={handleBrandClick}
-          className="cursor-pointer whitespace-nowrap text-[13px] font-medium tracking-[-0.01em] transition-opacity hover:opacity-75"
+          className="whitespace-nowrap text-[13px] font-medium tracking-[-0.01em] transition-colors hover:text-[var(--accent)]"
           style={{ color: 'var(--text-primary)' }}
         >
           {brandLabel}
-        </button>
+        </a>
 
-        {/* Center: Clean Section Anchor Links (Desktop & Tablet >= 768px) */}
+        {/* Center: Clean Semantic Section Anchor Links (Desktop & Tablet >= 768px) */}
         <div className="hidden items-center gap-6 md:flex lg:gap-7">
           {navLinks.map((item) => {
             const isActive = isOrder && !isNotesRoute && activeNavId === item.id;
             return (
-              <button
+              <a
                 key={item.id}
-                type="button"
-                onClick={() => scrollToId(item.id)}
-                className="cursor-pointer whitespace-nowrap text-[11.5px] tracking-[0.02em] transition-[color,opacity] hover:opacity-100"
+                href={`/#${item.id}`}
+                aria-current={isActive ? 'location' : undefined}
+                onClick={(e) => handleSectionLinkClick(e, item.id)}
+                className="whitespace-nowrap text-[11.5px] tracking-[0.02em] transition-colors hover:text-[var(--text-primary)]"
                 style={{
                   color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
-                  opacity: isActive ? 1 : 0.78,
                 }}
               >
                 {item.label}
-              </button>
+              </a>
             );
           })}
 
           {isOrder && showNotesLink && (
             <a
               href="/notes"
-              className="whitespace-nowrap text-[11.5px] tracking-[0.02em] transition-[color,opacity] hover:opacity-100"
+              aria-current={isNotesRoute ? 'page' : undefined}
+              className="whitespace-nowrap text-[11.5px] tracking-[0.02em] transition-colors hover:text-[var(--text-primary)]"
               style={{
                 color: isNotesRoute ? 'var(--accent)' : 'var(--text-secondary)',
-                opacity: isNotesRoute ? 1 : 0.78,
               }}
             >
               {t.notesLabel}
@@ -142,23 +154,22 @@ export default function MinimalTopNav({
               rel="noopener noreferrer"
               aria-label={t.githubAria}
               title={t.githubAria}
-              className="inline-flex items-center transition-opacity hover:opacity-100"
-              style={{ color: 'var(--text-secondary)', opacity: 0.82 }}
+              className="inline-flex items-center transition-colors hover:text-[var(--text-primary)]"
+              style={{ color: 'var(--text-secondary)' }}
             >
               <GithubGlyph />
             </a>
           )}
 
-          {isOrder && contacts?.email && (
+          {isOrder && hasEmail && (
             <button
               type="button"
               onClick={() => void handleCopyEmail()}
               aria-label={copied ? t.emailCopiedToast : t.emailCopyAria}
-              title={copied ? t.emailCopiedToast : contacts.email}
-              className="inline-flex cursor-pointer items-center transition-opacity hover:opacity-100"
+              title={copied ? t.emailCopiedToast : clientEmail || t.emailCopyAria}
+              className="inline-flex cursor-pointer items-center transition-colors hover:text-[var(--text-primary)]"
               style={{
                 color: copied ? 'var(--accent)' : 'var(--text-secondary)',
-                opacity: copied ? 1 : 0.82,
               }}
             >
               {copied ? (
@@ -174,8 +185,8 @@ export default function MinimalTopNav({
               type="button"
               aria-label={isDark ? t.toggleToLightAria : t.toggleToDarkAria}
               onClick={(e) => toggleOrderTheme({ x: e.clientX, y: e.clientY })}
-              className="inline-flex cursor-pointer items-center transition-opacity hover:opacity-100"
-              style={{ color: 'var(--text-secondary)', opacity: 0.85 }}
+              className="inline-flex cursor-pointer items-center transition-colors hover:text-[var(--text-primary)]"
+              style={{ color: 'var(--text-secondary)' }}
             >
               {isDark ? (
                 <Sun className="h-3.5 w-3.5" aria-hidden="true" />
@@ -189,20 +200,32 @@ export default function MinimalTopNav({
             type="button"
             aria-label={t.langAria}
             onClick={() => setLang(lang === 'zh' ? 'en' : 'zh')}
-            className="cursor-pointer font-mono text-[11px] tracking-[0.04em] whitespace-nowrap transition-opacity hover:opacity-100"
-            style={{ color: 'var(--text-secondary)', opacity: 0.85 }}
+            className="cursor-pointer font-mono text-[11px] tracking-[0.04em] whitespace-nowrap transition-colors"
+            style={{ color: 'var(--text-secondary)' }}
           >
-            <span className={lang === 'zh' ? 'font-semibold opacity-100' : 'opacity-50'}>中</span>
-            <span className="mx-0.5 opacity-35">/</span>
-            <span className={lang === 'en' ? 'font-semibold opacity-100' : 'opacity-50'}>EN</span>
+            <span
+              className={lang === 'zh' ? 'font-semibold' : 'font-normal'}
+              style={{ color: lang === 'zh' ? 'var(--text-primary)' : 'var(--text-tertiary)' }}
+            >
+              中
+            </span>
+            <span aria-hidden="true" className="mx-0.5" style={{ color: 'var(--text-tertiary)' }}>
+              /
+            </span>
+            <span
+              className={lang === 'en' ? 'font-semibold' : 'font-normal'}
+              style={{ color: lang === 'en' ? 'var(--text-primary)' : 'var(--text-tertiary)' }}
+            >
+              EN
+            </span>
           </button>
 
           <button
             type="button"
             aria-label={t.mobileMenuAria}
             onClick={() => openCommandPalette()}
-            className="inline-flex cursor-pointer items-center transition-opacity hover:opacity-100 md:hidden"
-            style={{ color: 'var(--text-secondary)', opacity: 0.85 }}
+            className="inline-flex cursor-pointer items-center transition-colors hover:text-[var(--text-primary)] md:hidden"
+            style={{ color: 'var(--text-secondary)' }}
           >
             <Menu className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -211,8 +234,8 @@ export default function MinimalTopNav({
             type="button"
             aria-label={t.cmdAria}
             onClick={() => openCommandPalette()}
-            className="hidden cursor-pointer font-mono text-[11px] tracking-[0.04em] whitespace-nowrap transition-opacity hover:opacity-100 lg:inline-flex"
-            style={{ color: 'var(--text-secondary)', opacity: 0.78 }}
+            className="hidden cursor-pointer font-mono text-[11px] tracking-[0.04em] whitespace-nowrap transition-colors hover:text-[var(--text-primary)] lg:inline-flex"
+            style={{ color: 'var(--text-secondary)' }}
           >
             ⌘K
           </button>
@@ -223,7 +246,7 @@ export default function MinimalTopNav({
               type="button"
               aria-label={isOrder ? t.enterAetherAria : t.enterOrderAria}
               onClick={(e) => setMode(isOrder ? 'aether' : 'order', { x: e.clientX, y: e.clientY })}
-              className="group inline-flex cursor-pointer items-center gap-2 whitespace-nowrap font-mono text-[11px] font-medium tracking-[0.12em] uppercase transition-opacity hover:opacity-100"
+              className="group inline-flex cursor-pointer items-center gap-2 whitespace-nowrap font-mono text-[11px] font-medium tracking-[0.12em] uppercase transition-colors hover:text-[var(--accent)]"
               style={{ color: 'var(--text-primary)' }}
             >
               <span className="phase-orb" aria-hidden="true">

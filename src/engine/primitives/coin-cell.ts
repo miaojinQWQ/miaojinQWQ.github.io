@@ -89,6 +89,9 @@ export interface CoinCellRenderOptions {
   lang: SiteLang;
 }
 
+let cachedCoinGlowKey = '';
+let cachedCoinGlow: CanvasGradient | null = null;
+
 /**
  * Renders the open-frame 5-layer CR2032 electrochemical coin cell
  * (Structural Base + Wave Spring, Anode & Collector, Porous Separator,
@@ -106,15 +109,23 @@ export function drawCoinCellAssembly3D(
   const isMobile = w < 640;
   const dict = getDictionary(lang).order.oneShot;
 
-  // Subtle single-point cold backlight behind coin cell
+  // Subtle single-point cold backlight behind coin cell (cached by position/radius/theme)
   if (dive < 0.7) {
     ctx.save();
     const glowR = Math.max(120, Math.min(w, h) * 0.36);
-    const grd = ctx.createRadialGradient(cam.cx, cam.cy, 4, cam.cx, cam.cy, glowR);
-    grd.addColorStop(0, palette.accentGlow);
-    grd.addColorStop(1, 'rgba(0,0,0,0)');
+    const gx = Math.round(cam.cx);
+    const gy = Math.round(cam.cy);
+    const gr = Math.round(glowR);
+    const glowKey = `${gx}|${gy}|${gr}|${palette.isDark ? 1 : 0}`;
+    if (!cachedCoinGlow || cachedCoinGlowKey !== glowKey) {
+      const grd = ctx.createRadialGradient(gx, gy, 4, gx, gy, gr);
+      grd.addColorStop(0, palette.accentGlow);
+      grd.addColorStop(1, 'rgba(0,0,0,0)');
+      cachedCoinGlow = grd;
+      cachedCoinGlowKey = glowKey;
+    }
     ctx.globalAlpha = coinAlpha * (1 - dive * 0.9);
-    ctx.fillStyle = grd;
+    ctx.fillStyle = cachedCoinGlow;
     ctx.fillRect(cam.cx - glowR, cam.cy - glowR, glowR * 2, glowR * 2);
     ctx.restore();
   }

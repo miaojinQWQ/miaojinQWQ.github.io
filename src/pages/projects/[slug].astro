@@ -35,7 +35,7 @@ export async function getStaticPaths() {
 const { entry, prev, next } = Astro.props;
 const { Content, headings } = await entry.render();
 const hasLongform = hasExpandedMdxBody(entry.body);
-const contacts = resolveOrderContacts(loadPersona());
+const contacts = resolveOrderContacts(loadPersona(), import.meta.env.DEV);
 
 const project: ProjectCaseItem = {
   slug: entry.slug,
@@ -54,13 +54,13 @@ const project: ProjectCaseItem = {
 ---
 
 <BaseLayout
-  title={`${entry.data.title.zh} · 邓成淦 | Chenggan Deng`}
-  description={entry.data.summary.zh}
+  title={`${entry.data.title.zh} / ${entry.data.title.en} · Chenggan Deng`}
+  description={`${entry.data.summary.zh} ${entry.data.summary.en}`}
   pageType="project"
 >
   <div class="reading-progress-line" aria-hidden="true" />
 
-  <main class="mx-auto min-h-dvh max-w-6xl px-6 pt-28 pb-28 sm:px-10 sm:pt-36">
+  <main id="main" class="mx-auto min-h-dvh max-w-6xl px-6 pt-28 pb-28 sm:px-10 sm:pt-36">
     <div class="mx-auto max-w-5xl">
       <ProjectCaseHeader client:load project={project} fallbackGithub={contacts.github} />
     </div>

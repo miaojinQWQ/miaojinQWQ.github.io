@@ -2,7 +2,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { loadPersona, sanitizePersonaForClient } from '../src/lib/context';
+import {
+  loadPersona,
+  parsePersonaYaml,
+  resolveOrderContacts,
+  sanitizePersonaForClient,
+} from '../src/lib/context';
+import {
+  assembleEmailContact,
+  encodeEmailParts,
+  resolveEmailContact,
+  resolveUrlContact,
+} from '../src/lib/todo-utils';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC_DIR = path.join(ROOT_DIR, 'src');
@@ -85,16 +96,49 @@ describe('Privacy & Production Hygiene Guard', () => {
     expect(violations).toEqual([]);
   });
 
-  it('guarantees sanitizePersonaForClient strips 100% of [TODO] markers and private metadata in production', () => {
+  it('guarantees sanitizePersonaForClient uses a strict whitelist and hides plaintext email & AETHER data in production', () => {
     const rawPersona = loadPersona();
     const prodPersona = sanitizePersonaForClient(rawPersona, false);
     const serialized = JSON.stringify(prodPersona);
 
     expect(serialized).not.toMatch(/\[TODO/i);
+    expect(serialized).not.toContain('2163755232');
+    expect(serialized).not.toContain('@qq.com');
+    expect(serialized).not.toContain('淼金');
     expect(prodPersona.privacy_red_lines).toEqual([]);
     expect(prodPersona.meta.project_name).not.toMatch(/Phase Transition/i);
-    expect(prodPersona.contacts.order.email).toMatch(/^[^\s@]+@[^\s@]+\.[^\s@]+$/);
+    expect(prodPersona.mode_order.design_tone).toBe('');
+    expect(prodPersona.identity.aether.handle).toBe('');
+    expect(prodPersona.mode_aether.design_tone).toBe('');
+    expect(prodPersona.mode_aether.modules.music_lounge.title).toBe('');
+    expect(prodPersona.contacts.order.email).toBe('');
     expect(prodPersona.contacts.order.github).toMatch(/^https:\/\//);
+
+    // OrderContacts encodes email as split char-code arrays (no plaintext substring in SSR JSON)
+    const contacts = resolveOrderContacts(rawPersona, false);
+    const contactsJson = JSON.stringify(contacts);
+    expect(contactsJson).not.toContain('2163755232');
+    expect(contactsJson).not.toContain('qq.com');
+    expect(assembleEmailContact(contacts)).toMatch(/^[^\s@]+@[^\s@]+\.[^\s@]+$/);
+  });
+
+  it('strictly hides [TODO: ...] contacts in production while allowing dev preview & validates persona schema via Zod', () => {
+    expect(resolveEmailContact('[TODO: user@example.org]', false)).toBe('');
+    expect(resolveEmailContact('[TODO: user@real-domain.org]', true)).toBe('user@real-domain.org');
+    expect(resolveEmailContact('user@real-domain.org', false)).toBe('user@real-domain.org');
+
+    expect(resolveUrlContact('[TODO: https://github.com/demo]', false)).toBe('');
+    expect(resolveUrlContact('[TODO: https://github.com/demo]', true)).toBe(
+      'https://github.com/demo',
+    );
+
+    const encoded = encodeEmailParts('alice@lab.org');
+    expect(
+      assembleEmailContact({ ...encoded, github: '', cvPdf: '' }),
+    ).toBe('alice@lab.org');
+
+    // Missing required fields in persona YAML must throw at build time
+    expect(() => parsePersonaYaml('meta:\n  project_name: broken\n')).toThrow();
   });
 
   it('keeps .raw_private/ and secret env files excluded in .gitignore', () => {

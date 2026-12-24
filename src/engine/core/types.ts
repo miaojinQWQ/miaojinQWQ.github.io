@@ -250,6 +250,13 @@ export interface SceneLifecycleContext {
  * `[data-relay-scene="<id>"]` section in the page DOM.
  */
 export interface RelayScenePlugin extends SceneTrackConfig {
+  /** Optional bottom-right stage ruler slot index (decouples ruler from registry array index) */
+  rulerIndex?: number;
+  /** Optional predicate deciding when this scene claims the active ruler highlight early */
+  rulerHandoff?: (
+    scene: SceneTimelineState,
+    prevScene: SceneTimelineState | null,
+  ) => boolean;
   /** Optional one-time initialization when attached to RelayDirector */
   init?(ctx: SceneLifecycleContext): void;
   /** Optional lifecycle hook fired when the scene becomes active */

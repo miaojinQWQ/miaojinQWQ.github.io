@@ -3,8 +3,10 @@ import { ArrowUpRight, Check, Copy, Mail } from 'lucide-react';
 import { ENABLE_AETHER_MODE } from '../../config/features';
 import { copyToClipboard } from '../../lib/clipboard';
 import { getDictionary } from '../../lib/i18n';
+import { announceStatus } from '../../lib/live-announcer';
 import { setMode, useSiteState } from '../../lib/site-state';
-import type { OrderContacts } from '../../lib/todo-utils';
+import { assembleEmailContact, type OrderContacts } from '../../lib/todo-utils';
+import { useClientEmail } from '../../lib/use-client-email';
 import type { PersonaData } from '../../lib/types';
 
 interface OrderConnectSectionProps {
@@ -16,13 +18,16 @@ export default function OrderConnectSection({ persona, contacts }: OrderConnectS
   const { lang } = useSiteState();
   const t = getDictionary(lang).order.connect;
   const id = persona.identity.order;
+  const { hasEmail, email: clientEmail } = useClientEmail(contacts);
   const [copied, setCopied] = useState(false);
 
   const handleCopyEmail = async () => {
-    if (!contacts.email) return;
-    const ok = await copyToClipboard(contacts.email);
+    const targetEmail = clientEmail || assembleEmailContact(contacts);
+    if (!targetEmail) return;
+    const ok = await copyToClipboard(targetEmail);
     if (!ok) return;
     setCopied(true);
+    announceStatus(t.copiedEmail);
     window.setTimeout(() => setCopied(false), 2200);
   };
 
@@ -58,8 +63,8 @@ export default function OrderConnectSection({ persona, contacts }: OrderConnectS
           {t.desc}
         </p>
 
-        {/* Oversized Click-to-Copy Email Display */}
-        {contacts.email && (
+        {/* Oversized Click-to-Copy Email Display (hydrated exclusively on client) */}
+        {hasEmail && (
           <div className="mt-12 sm:mt-14">
             <button
               type="button"
@@ -68,9 +73,9 @@ export default function OrderConnectSection({ persona, contacts }: OrderConnectS
               style={{
                 color: copied ? 'var(--accent)' : 'var(--text-primary)',
               }}
-              aria-label={`${t.copyEmail}: ${contacts.email}`}
+              aria-label={clientEmail ? `${t.copyEmail}: ${clientEmail}` : t.copyEmail}
             >
-              <span>{contacts.email}</span>
+              <span>{clientEmail || t.copyEmail}</span>
             </button>
 
             <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-4 text-sm font-medium">
@@ -83,21 +88,21 @@ export default function OrderConnectSection({ persona, contacts }: OrderConnectS
                 {copied ? (
                   <Check className="h-3.5 w-3.5" aria-hidden="true" />
                 ) : (
-                  <Copy className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                 )}
-                <span role="status" aria-live="polite">
-                  {copied ? t.copiedEmail : t.copyEmail}
-                </span>
+                <span>{copied ? t.copiedEmail : t.copyEmail}</span>
               </button>
 
-              <a
-                href={`mailto:${contacts.email}`}
-                className="editorial-link"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                <Mail className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
-                <span>{t.openMail}</span>
-              </a>
+              {clientEmail && (
+                <a
+                  href={`mailto:${clientEmail}`}
+                  className="editorial-link"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t.openMail}</span>
+                </a>
+              )}
 
               {contacts.github && (
                 <a
@@ -108,7 +113,7 @@ export default function OrderConnectSection({ persona, contacts }: OrderConnectS
                   style={{ color: 'var(--text-secondary)' }}
                 >
                   <span>{t.visitGithub}</span>
-                  <ArrowUpRight className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </a>
               )}
             </div>

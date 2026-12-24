@@ -203,6 +203,8 @@ function computeLocalCursor(scene: RelayFrameState['scene']): number {
 }
 
 let lastTelemetryKey = '';
+let cachedAgentGlowKey = '';
+let cachedAgentGlow: CanvasGradient | null = null;
 
 /**
  * Scene 02 — Molecular Bezier Reassembly -> Multi-Agent Adversarial Debate Triad ->
@@ -216,11 +218,15 @@ export const agentAuditScene: RelayScenePlugin = {
   navAnchor: 'order-agent',
   trackSelector: '[data-relay-scene="agent-audit"]',
   trackMode: 'sticky',
+  rulerIndex: 2,
+  rulerHandoff: (scene) => scene.preEntryProgress >= 0.57,
   preEntryFraction: 0.14 / 1.44,
   defaultJumpProgress: 0.56,
 
   dispose(): void {
     lastTelemetryKey = '';
+    cachedAgentGlowKey = '';
+    cachedAgentGlow = null;
   },
 
   render(ctx: CanvasRenderingContext2D, frameState: RelayFrameState, handoff: HandoffState): void {
@@ -1022,18 +1028,19 @@ export const agentAuditScene: RelayScenePlugin = {
       if (cpuHandoff.screenAnchor && cpuWaveP > 0.05) {
         ctx.save();
         const glowR = 115 * stageScale;
-        const grd = ctx.createRadialGradient(
-          cpuHandoff.screenAnchor.x,
-          cpuHandoff.screenAnchor.y,
-          6,
-          cpuHandoff.screenAnchor.x,
-          cpuHandoff.screenAnchor.y,
-          glowR,
-        );
-        grd.addColorStop(0, palette.accentGlow);
-        grd.addColorStop(1, 'rgba(0,0,0,0)');
+        const gx = Math.round(cpuHandoff.screenAnchor.x);
+        const gy = Math.round(cpuHandoff.screenAnchor.y);
+        const gr = Math.round(glowR);
+        const glowKey = `${gx}|${gy}|${gr}|${palette.isDark ? 1 : 0}`;
+        if (!cachedAgentGlow || cachedAgentGlowKey !== glowKey) {
+          const grd = ctx.createRadialGradient(gx, gy, 6, gx, gy, gr);
+          grd.addColorStop(0, palette.accentGlow);
+          grd.addColorStop(1, 'rgba(0,0,0,0)');
+          cachedAgentGlow = grd;
+          cachedAgentGlowKey = glowKey;
+        }
         ctx.globalAlpha = frameReveal * cpuWaveP;
-        ctx.fillStyle = grd;
+        ctx.fillStyle = cachedAgentGlow;
         ctx.fillRect(
           cpuHandoff.screenAnchor.x - glowR,
           cpuHandoff.screenAnchor.y - glowR,
@@ -1066,9 +1073,12 @@ export const agentAuditScene: RelayScenePlugin = {
           ctx.fillStyle = cpuWaveP > 0.45 ? palette.accent : palette.textMuted;
           if (isNarrow) {
             const rx = Math.min(w - 14, lblPt.x + 28);
+            const parts = dict.hpc.split('·').map((seg) => seg.trim());
             ctx.textAlign = 'right';
-            ctx.fillText('COMPUTE CORE', rx, lblPt.y + 15 * stageScale);
-            ctx.fillText('HPC / SLURM EXECUTION', rx, lblPt.y + 15 * stageScale + 11);
+            ctx.fillText(parts[0] ?? dict.hpc, rx, lblPt.y + 15 * stageScale);
+            if (parts[1]) {
+              ctx.fillText(parts[1], rx, lblPt.y + 15 * stageScale + 11);
+            }
           } else {
             ctx.textAlign = 'center';
             ctx.fillText(dict.hpc, lblPt.x, lblPt.y + 18 * stageScale);
@@ -1114,13 +1124,10 @@ export const agentAuditScene: RelayScenePlugin = {
           if (!itemEl) continue;
           if (i === stepIdx) {
             itemEl.style.color = accentColor;
-            itemEl.style.opacity = '1';
           } else if (i < stepIdx) {
             itemEl.style.color = 'var(--text-secondary)';
-            itemEl.style.opacity = '0.78';
           } else {
             itemEl.style.color = 'var(--text-tertiary)';
-            itemEl.style.opacity = '0.46';
           }
         }
 

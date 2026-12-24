@@ -99,6 +99,11 @@ function syncDom(snapshot: SiteStateSnapshot): void {
           : '#FAF9F5';
   }
 
+  const skipLink = document.getElementById('skip-to-main');
+  if (skipLink) {
+    skipLink.textContent = snapshot.lang === 'en' ? 'Skip to main content' : '跳至正文内容';
+  }
+
   const pageType = root.dataset.page;
   if (pageType === 'home') {
     document.title =

@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { ArrowUpRight, Check, Copy, FileText } from 'lucide-react';
 import { copyToClipboard } from '../../lib/clipboard';
 import { getDictionary } from '../../lib/i18n';
+import { announceStatus } from '../../lib/live-announcer';
 import { useSiteState } from '../../lib/site-state';
-import type { OrderContacts } from '../../lib/todo-utils';
+import { assembleEmailContact, type OrderContacts } from '../../lib/todo-utils';
+import { useClientEmail } from '../../lib/use-client-email';
 import type { PersonaData } from '../../lib/types';
 
 interface OrderAboutProfileProps {
@@ -13,14 +15,18 @@ interface OrderAboutProfileProps {
 
 export default function OrderAboutProfile({ persona, contacts }: OrderAboutProfileProps) {
   const { lang } = useSiteState();
-  const t = getDictionary(lang).order.about;
+  const orderDict = getDictionary(lang).order;
+  const t = orderDict.about;
+  const { hasEmail, email: clientEmail } = useClientEmail(contacts);
   const [copied, setCopied] = useState(false);
 
   const handleCopyEmail = async () => {
-    if (!contacts.email) return;
-    const ok = await copyToClipboard(contacts.email);
+    const targetEmail = clientEmail || assembleEmailContact(contacts);
+    if (!targetEmail) return;
+    const ok = await copyToClipboard(targetEmail);
     if (!ok) return;
     setCopied(true);
+    announceStatus(t.contactStrip.copiedLabel);
     window.setTimeout(() => setCopied(false), 2200);
   };
 
@@ -143,7 +149,7 @@ export default function OrderAboutProfile({ persona, contacts }: OrderAboutProfi
         </div>
 
         {/* Block D: Direct Contact Strip (auto-hides CV if empty) */}
-        {(contacts.github || contacts.email || contacts.cvPdf) && (
+        {(contacts.github || hasEmail || contacts.cvPdf) && (
           <div
             className="mt-16 flex flex-wrap items-center gap-x-8 gap-y-4 pt-8 text-sm font-medium sm:mt-20"
             style={{ borderTop: '1px solid var(--hairline)' }}
@@ -164,11 +170,11 @@ export default function OrderAboutProfile({ persona, contacts }: OrderAboutProfi
                 style={{ color: 'var(--text-primary)' }}
               >
                 <span>{githubDisplay || t.contactStrip.githubLabel}</span>
-                <ArrowUpRight className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
             )}
 
-            {contacts.email && (
+            {hasEmail && (
               <button
                 type="button"
                 onClick={() => void handleCopyEmail()}
@@ -178,17 +184,18 @@ export default function OrderAboutProfile({ persona, contacts }: OrderAboutProfi
                 {copied ? (
                   <Check className="h-3.5 w-3.5" aria-hidden="true" />
                 ) : (
-                  <Copy className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                 )}
-                <span>{contacts.email}</span>
-                <span
-                  role="status"
-                  aria-live="polite"
-                  className="ml-1 font-mono text-[10px] tracking-[0.06em]"
-                  style={{ color: 'var(--accent)' }}
-                >
-                  {copied ? t.contactStrip.copiedLabel : ''}
-                </span>
+                <span>{clientEmail || orderDict.hero.copyEmailLabel}</span>
+                {copied && (
+                  <span
+                    aria-hidden="true"
+                    className="ml-1 font-mono text-[10px] tracking-[0.06em]"
+                    style={{ color: 'var(--accent)' }}
+                  >
+                    {t.contactStrip.copiedLabel}
+                  </span>
+                )}
               </button>
             )}
 
@@ -200,9 +207,9 @@ export default function OrderAboutProfile({ persona, contacts }: OrderAboutProfi
                 className="editorial-link"
                 style={{ color: 'var(--text-secondary)' }}
               >
-                <FileText className="h-3.5 w-3.5 opacity-75" aria-hidden="true" />
+                <FileText className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{t.contactStrip.cvLabel}</span>
-                <ArrowUpRight className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               </a>
             )}
           </div>

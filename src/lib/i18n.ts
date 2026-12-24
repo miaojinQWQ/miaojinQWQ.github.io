@@ -2,6 +2,8 @@ import type { SiteLang } from './types';
 
 export interface Dictionary {
   topNav: {
+    navAria: string;
+    skipToMain: string;
     orderLinks: { id: string; label: string }[];
     aetherLinks: { id: string; label: string }[];
     enterAether: string;
@@ -58,6 +60,7 @@ export interface Dictionary {
   };
   order: {
     identityEyebrowPrefix: string;
+    relayRulerAria: string;
     hero: {
       manifesto: string;
       bio: string;
@@ -68,8 +71,6 @@ export interface Dictionary {
     };
     relayRuler: [string, string, string, string];
     oneShot: {
-      scrollHint: string;
-      acts: [string, string, string, string];
       layers: {
         housing: string;
         cathode: string;
@@ -168,19 +169,7 @@ export interface Dictionary {
       nextProject: string;
       expandHint: string;
       collapseHint: string;
-      mdxSlotLabel: string;
     };
-    caseStudies: Record<
-      string,
-      {
-        indexTag: string;
-        context: string;
-        architecture: string;
-        architectureStages?: { step: string; title: string; detail: string }[];
-        stack: string[];
-        deliverable: string;
-      }
-    >;
     connect: {
       eyebrow: string;
       title: string;
@@ -192,12 +181,6 @@ export interface Dictionary {
       aetherPrompt: string;
       aetherCta: string;
     };
-    tierNames: Record<number, string>;
-    statusLabels: Record<string, string>;
-    bridgeEyebrow: string;
-    bridgeTitle: string;
-    bridgeSubtitle: string;
-    bridgeCta: string;
   };
   notes: {
     eyebrow: string;
@@ -243,18 +226,13 @@ export interface Dictionary {
     returnTitle: string;
     returnCta: string;
   };
-  index: {
-    eyebrow: string;
-    lead: string;
-    enterSandbox: string;
-    enterAether: string;
-    note: string;
-  };
 }
 
 export const DICTIONARY: Record<SiteLang, Dictionary> = {
   zh: {
     topNav: {
+      navAria: '主导航',
+      skipToMain: '跳至正文内容',
       orderLinks: [
         { id: 'order-hero', label: '概览' },
         { id: 'order-dft', label: '科研与工程' },
@@ -271,8 +249,8 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
       enterOrder: 'ORDER',
       enterAetherAria: '进入 AETHER 电影感精神空间',
       enterOrderAria: '返回 ORDER 极简学术画廊',
-      toggleToDarkAria: '切换为纯黑背景',
-      toggleToLightAria: '切换为画廊纯白背景',
+      toggleToDarkAria: '切换为深色主题',
+      toggleToLightAria: '切换为浅色主题',
       langAria: '切换中英文语言',
       cmdAria: '打开命令面板（Ctrl/Cmd + K）',
       mobileMenuAria: '打开章节目录与快捷切换',
@@ -283,8 +261,8 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
     },
     commandPalette: {
       title: '全局命令面板',
-      placeholder: '输入指令：切换形态、纯黑/纯白、中英文或跳转章节…',
-      placeholderOrderOnly: '输入指令：切换纯黑/米白、中英文或跳转章节…',
+      placeholder: '输入指令：切换形态、纯黑/米白、中英文或跳转章节…',
+      placeholderOrderOnly: '输入指令：切换深色/浅色、中英文或跳转章节…',
       closeAria: '关闭命令面板',
       emptyText: '未找到匹配的指令',
       footerHint: '↑↓ 选择 · ↵ 执行 · Esc 关闭',
@@ -305,12 +283,12 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
         langEn: 'English (EN)',
         jumpCh0: 'ORDER · 00 个人名片与扣式电池',
         jumpCh1: 'ORDER · 01 扣式电池 → 分子深空',
-        jumpCh2: 'ORDER · 02 3D AI Agent 盲审引擎',
-        jumpCh3: 'ORDER · 03 ATX PC 硬件 CAD 爆炸',
-        jumpIndex: 'ORDER · 04 代表项目案例库',
-        jumpAbout: 'ORDER · 履历坐标与能力图谱',
+        jumpCh2: 'ORDER · 02 多智能体超算审计',
+        jumpCh3: 'ORDER · 03 桌面硬件架构装机',
+        jumpIndex: 'ORDER · 04 代表工作与项目索引',
+        jumpAbout: 'ORDER · 履历背景与能力专长',
         jumpConnect: 'ORDER · 联系与合作交流',
-        jumpNotes: 'ORDER · 技术笔记与排坑专栏 (/notes)',
+        jumpNotes: 'ORDER · 技术笔记专栏 (/notes)',
         copyEmail: '复制联系邮箱',
         openGithub: '打开 GitHub 主页',
         jumpAetherOpening: 'AETHER · 黄昏开篇',
@@ -321,18 +299,17 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
     },
     order: {
       identityEyebrowPrefix: 'ORDER',
+      relayRulerAria: '3D 叙事阶段进度',
       hero: {
         manifesto: '用工程自动化放大科研精度，用底层原理理解软硬件系统。',
         bio: '华南农业大学材料科学与工程本科在读（广州）。横跨手套箱电化学实验、ORCA / CP2K 第一性原理计算、多智能体超算流水线与桌面硬件底层维护。',
         githubLabel: 'GitHub',
         copyEmailLabel: '复制邮箱',
         copiedLabel: '已复制',
-        scrollCue: '向下滑动 · 启动模型接力',
+        scrollCue: '向下滑动 · 开始探索',
       },
-      relayRuler: ['00 PROFILE', '01 COIN → DFT', '02 AGENT AUDIT', '03 SUPER ASSEMBLY'],
+      relayRuler: ['00 PROFILE', '01 COIN → DFT', '02 AGENT AUDIT', '03 SYSTEM BUILD'],
       oneShot: {
-        scrollHint: '向下滚动 · 穿透宏观至原子尺度',
-        acts: ['01 MACRO', '02 EXPLODED', '03 DIVE-IN', '04 DFT LATTICE'],
         layers: {
           housing: '外封装壳体',
           cathode: '正极活性体系',
@@ -342,10 +319,10 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
         },
         layersSub: {
           housing: 'Cell Housing',
-          cathode: 'Active Cathode',
-          separator: 'Interphase & Separator',
-          anode: 'Anode & Collector',
-          base: 'Structural Base',
+          cathode: 'Active Composite Layer',
+          separator: 'Separator & Electrolyte',
+          anode: 'Anode & Current Collector',
+          base: 'Spacer & Wave Spring',
         },
         act2Eyebrow: '01 / COIN CELL ARCHITECTURE',
         act2Title: '从扣式电池装配到微观表征',
@@ -389,22 +366,22 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
       agentStage: {
         eyebrow: '02 / AI AGENT WORKFLOWS & HPC QA',
         local: 'ADVERSARIAL DEBATE TRIAD',
-        audit: '5-STEP PERIODIC AUDIT CORRIDOR',
+        audit: '5-GATE PERIODIC PHYSICS AUDIT',
         hpc: 'COMPUTE CORE · HPC / SLURM EXECUTION',
         guardLabel: 'submit_guard',
         triadNodes: ['AGENT · BUILDER', 'AGENT · CRITIC A', 'AGENT · CRITIC B'],
         triadNodesShort: ['BUILDER', 'CRITIC A', 'CRITIC B'],
         specFreezeTag: 'SPEC FROZEN · v1.0',
-        defectTag: '[INTERCEPTED · VACUUM LRC / IMAGE CLASH]',
+        defectTag: '[INTERCEPTED · DIPOLE CORRECTION / PERIODIC-IMAGE OVERLAP]',
         defectTagShort: '[INTERCEPTED · GEOM / PHYS]',
         verifiedTag: '[5/5 VERIFIED]',
-        arbitrationTag: 'PAW / QE ARBITRATION FALLBACK',
+        arbitrationTag: 'INDEPENDENT PLANE-WAVE CROSS-CHECK (QE · PAW)',
         gates: ['01 SPEC', '02 CONV', '03 GEOM', '04 PHYS', '05 ARCHIVE'],
         pillars: [
           { en: 'Cross-Debate & Spec Freeze', sub: '多 Agent 交叉辩论与口径封板' },
           { en: 'Pre-Flight Cost & Env Guard', sub: '提交前核时预算与环境护栏' },
-          { en: '5-Step Periodic Physics Audit', sub: '五步周期性几何与物理自动审计' },
-          { en: 'Cross-Engine Verification', sub: '多方法交叉仲裁与血缘归档' },
+          { en: '5-Gate Periodic Physics Audit', sub: '五步周期性几何与物理自动审计' },
+          { en: 'Cross-Engine Verification', sub: '独立平面波方法交叉复核与血缘归档' },
         ],
         telemetrySteps: [
           'CROSS-DEBATE',
@@ -421,34 +398,34 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
           'ALL GATES PASSED · SLURM HPC DISPATCH',
         ],
         captions: [
-          '01 · 分子顶点汇聚为多 Agent 交叉辩论三角阵',
-          '02 · 口径封板 → submit_guard 护栏 → 五步物理光廊扫描',
-          '03 · 拦截几何与物理隐患 → 高空抛物线回环重构 → [5/5 VERIFIED]',
-          '04 · 全量 5/5 验真总线直连旗舰多核处理器算力核心',
+          '01 · 三异构智能体对建模假设与参数口径交叉质询',
+          '02 · 口径封板 → submit_guard 核时与环境预检 → 五步周期物理审计',
+          '03 · 拦截周期镜像重叠与偶极设定缺陷 → 回环修订并复核通过（5/5）',
+          '04 · 全量验真后的输入作业自动投递至 Slurm 超算集群执行',
         ],
       },
       hardwareStage: {
         eyebrow: '03 / HARDWARE & ELECTRONICS',
-        scrollCaption: '继续向下滚动，触发全屏硬件精准合体与通电自检',
+        scrollCaption: '继续向下滚动，完成主机系统装配与加电自检',
         postReadyTag: 'POST · BIOS READY',
         captions: [
-          '01 · CPU 核心居中接力 → 全屏 PC 硬件超精细大散开',
-          '02 · 阶段 A · ATX 主板居中托举，处理器沿导轨精准落入 LGA 插槽',
-          '03 · 阶段 B · M.2 NVMe 与 4× DDR5 错峰落槽，PCB 总线同步点亮',
-          '04 · 阶段 C · 双塔热管压合，三风扇旗舰显卡切入 PCIe x16',
-          '05 · 阶段 D · 封盖合体 · POST / BIOS READY 自检点亮与风道建立',
+          '01 · 核心算力处理器就位 → 桌面主机系统拆解视角',
+          '02 · 阶段 A · ATX 主板供电与插槽就位，处理器装入 LGA 插槽',
+          '03 · 阶段 B · M.2 NVMe 固态与 4× DDR5 内存落槽，高速信号总线连通',
+          '04 · 阶段 C · 双塔热管散热器压合，三风扇独立显卡装入 PCIe x16 插槽',
+          '05 · 阶段 D · 机箱封盖完成 · POST / BIOS 自检通过，风道稳定建立',
         ],
         callouts: {
           cpu: 'CPU / VRM',
-          gpu: 'GPU FIN-STACK',
+          gpu: 'GPU HEATSINK',
           ddr5: 'DDR5 BUS',
           bios: 'BIOS / WOL',
         },
         subLabels: {
-          cpu: 'LGA 核心 · 双塔热管 · 供电相',
-          gpu: '三轴流弯叶 · 密集散热鳍片',
-          ddr5: '4× DIMM · 高密度等长走线',
-          bios: 'CMOS · 固件调优 · 远程唤醒',
+          cpu: 'LGA 插槽 · 双塔风冷 · 供电相',
+          gpu: '三风扇 · 密集散热鳍片',
+          ddr5: '4× DIMM · 等长信号走线',
+          bios: 'UEFI 调优 · 远程唤醒',
         },
       },
       indexEyebrow: '04 / SELECTED WORKS',
@@ -457,13 +434,13 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
       indexHoverHint: '点击任意条目展开完整项目说明',
       about: {
         eyebrow: 'PROFILE & CAPABILITIES · 履历与能力',
-        sectionTitle: '履历坐标与能力图谱',
+        sectionTitle: '履历背景与能力专长',
         pullQuote: '用工程自动化放大科研精度，用底层原理理解软硬件系统。',
         paragraphs: [
           '我是邓成淦，华南农业大学材料科学与工程本科在读（广州）。日常研究横跨湿法/干法电极制备、手套箱扣式电池装配与电化学测试，以及基于 ORCA 6.1 与 CP2K 2023.2 的有限团簇和周期性体系第一性原理（DFT）模拟。',
-          '在实验与计算之外，我长期投入多智能体自动化科研流水线、超算 Slurm 作业调度与桌面级计算机硬件维护（校计算机维护队成员）。这几条看似分散的线索其实指向同一个习惯：穿透表层参数，把重复而脆弱的步骤沉淀为严谨、可复现的工程系统。',
+          '在实验与计算之外，我长期投入多智能体自动化科研流水线、超算 Slurm 作业调度与桌面级计算机硬件维护（校计算机维护队成员）。这些方向共享同一个习惯：透过表面参数看底层机制，把重复而脆弱的步骤沉淀为严谨、可复现的工程系统。',
         ],
-        credentialsHeading: '履历与坐标',
+        credentialsHeading: '履历背景',
         credentials: [
           {
             label: '教育背景',
@@ -478,10 +455,10 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
           {
             label: '工程与社团',
             primary: '华南农业大学计算机维护队成员',
-            secondary: '多智能体超算审计工作流 · 桌面硬件诊断与 BIOS/固件调优 · 跨网段 Wake-on-LAN 与自托管网络架构',
+            secondary: '多智能体超算审计工作流 · 桌面硬件诊断与 BIOS/固件调优 · 跨网段 Wake-on-LAN 与策略路由运维',
           },
         ],
-        capabilitiesHeading: '能力图谱',
+        capabilitiesHeading: '能力专长',
         capabilities: [
           {
             index: '01',
@@ -540,108 +517,24 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
         repoLink: '在 GitHub 查看相关代码与动态',
         readFullCase: '阅读完整案例',
         backToProjects: '返回代表工作索引',
-        visualEvidence: '视觉实证',
-        deepDive: '完整工程复盘',
-        prevProject: '上一代表项目',
-        nextProject: '下一代表项目',
+        visualEvidence: '图文实证',
+        deepDive: '深度复盘',
+        prevProject: '上一项目',
+        nextProject: '下一项目',
         expandHint: '展开详情',
         collapseHint: '收起',
-        mdxSlotLabel: '后续将接入完整渲染图与长文笔记。',
-      },
-      caseStudies: {
-        'periodic-dft-audit': {
-          indexTag: '01 · 计算化学与超算',
-          context:
-            '周期性 DFT 计算核时成本高、软件环境与物理参数高度耦合；单一模型生成的输入文件极易隐蔽遗漏截断能与基组口径、周期镜像防撞距离、真空层偶极校正、BSSE 规则或 SCF 收敛判据，导致无效排队与不可复现结果。',
-          architecture:
-            '围绕 CP2K 2023.2 与 Slurm 超算集群打造四阶段对抗式工程管线，将经验化的口头复核沉淀为可机检、可阻断、可追溯的自动化闭环：',
-          architectureStages: [
-            {
-              step: '01',
-              title: '交叉辩论与双盲口径封板',
-              detail: '引入 Builder / Critic A / Critic B 异构多 Agent 交叉质询与双盲对标协议，在起算前统一泛函、基组、色散与收敛阈值并锁定版本化 Spec。',
-            },
-            {
-              step: '02',
-              title: '提交前防烧钱护栏（submit_guard）',
-              detail: '在投递 Slurm 队列前强制校验核时预算上限、节点配额、环境变量与输入文件完整性，从源头阻断配置误写与异常作业烧机。',
-            },
-            {
-              step: '03',
-              title: '五步周期性物理自动审计（check_cp2k）',
-              detail: '作业产出后自动逐层体检：01 SPEC 身份口径 → 02 CONV 收敛判据 → 03 GEOM 周期几何与镜像防撞 → 04 PHYS 截断能/BSSE/真空偶极与色散规则 → 05 ARCHIVE 算术复核。',
-            },
-            {
-              step: '04',
-              title: '跨引擎仲裁与血缘归档',
-              detail: '针对边界敏感体系预留 PAW / QE 跨引擎三方仲裁备选通道，并自动固化参数哈希、审计日志与输入输出血缘清单。',
-            },
-          ],
-          stack: [
-            'CP2K 2023.2',
-            'Slurm HPC',
-            'Multi-Agent Cross-Debate',
-            'submit_guard',
-            'check_cp2k (5-Step)',
-            'PAW / QE Cross-Check',
-            'Lineage Archive',
-          ],
-          deliverable:
-            '多智能体交叉辩论与口径封板规范、submit_guard 提交前核时与环境护栏脚本、check_cp2k 五步周期性物理验收工具链与全流程可追溯血缘归档体系。',
-        },
-        'zn-i2-orca-kit': {
-          indexTag: '02 · 团簇计算与工具链',
-          context:
-            '水系锌碘电池中多碘化物宿主体筛选涉及多组有限团簇吸附构型，手动准备输入、解析能量与校验收敛极易出错且难以复现。',
-          architecture:
-            '围绕 16 组宿主体-碘物种吸附体系开展 ORCA 6.1 有限团簇计算，将输入模板生成、作业校验与结果后处理封装为结构清晰的 Python CLI 工具链并配齐单元测试。',
-          stack: ['ORCA 6.1', 'Python CLI', 'Zero-Dependency', 'Unit Tests', 'Zn–I₂ Batteries'],
-          deliverable: 'orca-cluster-kit 零依赖命令行工具包与标准化计算工作流。',
-        },
-        'hrtem-fft-blender': {
-          indexTag: '03 · 表征分析与可视化',
-          context:
-            '传统高分辨透射电镜晶面间距标注与科研机理示意图高度依赖手工操作，测量一致性与视觉表达效率难以兼顾。',
-          architecture:
-            '开发基于 Python FFT 的 HRTEM 晶格条纹定量分析与标注工具，并结合 Blender 程序化 bpy 脚本自动化生成发表级三维机理渲染场景。',
-          stack: ['Python', 'FFT Analysis', 'HRTEM', 'Blender bpy', 'Scientific Rendering'],
-          deliverable: '可复用的晶格条纹 FFT 定量标注工具与程序化 Blender 机理渲染脚本。',
-        },
-        'hardware-ops-notes': {
-          indexTag: '04 · 硬件架构与网络',
-          context:
-            '跨校区科研协作与日常主机维护中，频繁面临桌面硬件故障排查、远程唤醒稳定性以及多端接口路由监控需求。',
-          architecture:
-            '沉淀高校计算机维护实战诊断方法，搭建跨城 Wake-on-LAN 远程唤醒链路与自托管 API 网关监控方案，配合桌面端自动化工具链保障长期稳定运行。',
-          stack: ['Hardware Diagnostics', 'BIOS & Firmware', 'Wake-on-LAN', 'Self-Hosted Routing', 'Desktop Automation'],
-          deliverable: '硬件排障与固件调优实践笔记、远程唤醒与自托管网关运维方案。',
-        },
       },
       connect: {
         eyebrow: '05 / CONNECT & COLLABORATION',
         title: '开放交流，欢迎联系。',
-        desc: '欢迎围绕电化学与第一性原理计算、AI 科研自动化流水线，以及计算机硬件与底层网络工程展开探讨或协作。',
+        desc: '欢迎围绕电化学与第一性原理计算、AI 科研自动化流水线，以及桌面硬件与底层网络工程展开探讨或协作。',
         copyEmail: '复制邮箱',
         copiedEmail: '已复制到剪贴板',
         openMail: '直接发邮件',
         visitGithub: '访问 GitHub',
         aetherPrompt: '另一面：光影、声学评测与游戏美学',
-        aetherCta: '进入 AETHER（淼金QWQ）',
+        aetherCta: '进入 AETHER',
       },
-      tierNames: {
-        1: 'TIER 01',
-        2: 'TIER 02',
-        3: 'TIER 03',
-      },
-      statusLabels: {
-        'In Progress': '进行中',
-        Completed: '已完成',
-        Ongoing: '持续维护',
-      },
-      bridgeEyebrow: 'PHASE TRANSITION',
-      bridgeTitle: '进入另一重维度',
-      bridgeSubtitle: '离开克制的学术秩序，步入新海诚暮色天空下的无边界精神空间。',
-      bridgeCta: '进入 AETHER',
     },
     notes: {
       eyebrow: 'NOTES · TECHNICAL & RESEARCH LOG',
@@ -684,26 +577,21 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
         '拒绝空泛鸡汤和营销号腔调。',
       ],
       brandsHeading: '欣赏的品牌与工程哲学',
-      emptyManifestoProd: '个人信条与欣赏的品牌将在 persona.yaml 填写完成后自然浮现。',
+      emptyManifestoProd: '个人信条与欣赏的品牌将在后续补充后自然浮现。',
       devFootnote: 'DEV · 待在 persona.yaml 补充',
       returnEyebrow: 'RETURN TO ORDER',
       returnTitle: '回归精密的秩序与留白',
       returnCta: '返回 ORDER',
     },
-    index: {
-      eyebrow: 'PHASE TRANSITION · DUAL-MODE HOMEPAGE',
-      lead: 'V2 无边界极简画廊与电影感精神空间样板间已就绪，请直接进入 /sandbox 体验两种截然不同的浏览维度。',
-      enterSandbox: '进入 /sandbox · ORDER',
-      enterAether: '以 AETHER 形态进入',
-      note: '支持 ?mode=aether URL 直达 · 无闪烁首屏 · View Transitions 径向相变',
-    },
   },
   en: {
     topNav: {
+      navAria: 'Primary navigation',
+      skipToMain: 'Skip to main content',
       orderLinks: [
         { id: 'order-hero', label: 'Overview' },
-        { id: 'order-dft', label: 'Research & Eng' },
-        { id: 'order-profile', label: 'Profile & Skills' },
+        { id: 'order-dft', label: 'Research' },
+        { id: 'order-profile', label: 'Background' },
         { id: 'order-index', label: 'Projects' },
         { id: 'order-connect', label: 'Connect' },
       ],
@@ -716,8 +604,8 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
       enterOrder: 'ORDER',
       enterAetherAria: 'Enter AETHER cinematic space',
       enterOrderAria: 'Return to ORDER gallery',
-      toggleToDarkAria: 'Switch to pure black canvas',
-      toggleToLightAria: 'Switch to gallery pure white canvas',
+      toggleToDarkAria: 'Switch to dark theme',
+      toggleToLightAria: 'Switch to light theme',
       langAria: 'Switch language',
       cmdAria: 'Open Command Palette (Ctrl/Cmd + K)',
       mobileMenuAria: 'Open sections & quick switcher',
@@ -728,7 +616,7 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
     },
     commandPalette: {
       title: 'Command Palette',
-      placeholder: 'Type to switch mode, palette, language, or jump to a chapter…',
+      placeholder: 'Type to switch mode, theme, language, or jump to a section…',
       placeholderOrderOnly: 'Type to switch theme, language, or jump to a section…',
       closeAria: 'Close command palette',
       emptyText: 'No matching commands',
@@ -750,12 +638,12 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
         langEn: 'English (EN)',
         jumpCh0: 'ORDER · 00 Profile Card & Coin Cell',
         jumpCh1: 'ORDER · 01 Coin Cell → Molecular Deep Space',
-        jumpCh2: 'ORDER · 02 3D AI Agent Audit Engine',
-        jumpCh3: 'ORDER · 03 ATX PC Hardware CAD Explosion',
-        jumpIndex: 'ORDER · 04 Selected Works Archive',
-        jumpAbout: 'ORDER · Credentials & Capability Map',
+        jumpCh2: 'ORDER · 02 Multi-Agent HPC Audit',
+        jumpCh3: 'ORDER · 03 Exploded PC Build',
+        jumpIndex: 'ORDER · 04 Selected Work',
+        jumpAbout: 'ORDER · Background & Expertise',
         jumpConnect: 'ORDER · Connect & Collaboration',
-        jumpNotes: 'ORDER · Technical Notes Column (/notes)',
+        jumpNotes: 'ORDER · Notes (/notes)',
         copyEmail: 'Copy Email Address',
         openGithub: 'Open GitHub Profile',
         jumpAetherOpening: 'AETHER · Twilight Opening',
@@ -766,34 +654,33 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
     },
     order: {
       identityEyebrowPrefix: 'ORDER',
+      relayRulerAria: '3D story stage progress',
       hero: {
-        manifesto: 'Amplifying research precision through engineered automation, and understanding software and hardware from first principles.',
-        bio: 'Undergraduate researcher in Materials Science & Engineering at South China Agricultural University (Guangzhou). Working across glovebox electrochemistry, ORCA / CP2K first-principles DFT, multi-agent HPC workflows, and low-level PC hardware.',
+        manifesto: 'I build automation that makes research more rigorous—and reason about hardware and software from first principles.',
+        bio: 'Undergraduate researcher in Materials Science & Engineering at South China Agricultural University (Guangzhou). Working across glovebox electrochemistry, ORCA / CP2K first-principles DFT, multi-agent HPC workflows, and hands-on PC hardware down to the firmware.',
         githubLabel: 'GitHub',
         copyEmailLabel: 'Copy email',
         copiedLabel: 'Copied',
-        scrollCue: 'Scroll to begin the 3D relay',
+        scrollCue: 'Scroll to explore',
       },
-      relayRuler: ['00 PROFILE', '01 COIN → DFT', '02 AGENT AUDIT', '03 SUPER ASSEMBLY'],
+      relayRuler: ['00 PROFILE', '01 COIN → DFT', '02 AGENT AUDIT', '03 SYSTEM BUILD'],
       oneShot: {
-        scrollHint: 'Scroll to descend into atomic scale',
-        acts: ['01 MACRO', '02 EXPLODED', '03 DIVE-IN', '04 DFT LATTICE'],
         layers: {
           housing: 'Cell Housing',
           cathode: 'Active Cathode',
-          separator: 'Interphase & Separator',
-          anode: 'Anode & Collector',
-          base: 'Structural Base',
+          separator: 'Separator & Electrolyte',
+          anode: 'Anode & Current Collector',
+          base: 'Bottom Case',
         },
         layersSub: {
-          housing: 'Outer Bevel & Seal',
-          cathode: 'Dive-In Target Layer',
+          housing: 'Crimp-Sealed Can & Gasket',
+          cathode: 'Active Composite Layer',
           separator: 'Porous Membrane',
-          anode: 'Current Collector',
-          base: 'Tension Wave Base',
+          anode: 'Metal Foil Collector',
+          base: 'Spacer & Wave Spring',
         },
         act2Eyebrow: '01 / COIN CELL ARCHITECTURE',
-        act2Title: 'Engineered from Glovebox Assembly',
+        act2Title: 'From Coin-Cell Assembly to Microscale Characterization',
         act2Desc: 'Wet & dry electrode fabrication · Glovebox coin-cell assembly · Electrochemical testing',
         act4Eyebrow: '01 / ELECTROCHEMISTRY & FIRST-PRINCIPLES DFT',
         act4Title: 'Electrochemistry & First-Principles DFT',
@@ -834,21 +721,21 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
       agentStage: {
         eyebrow: '02 / AI AGENT WORKFLOWS & HPC QA',
         local: 'ADVERSARIAL DEBATE TRIAD',
-        audit: '5-STEP PERIODIC AUDIT CORRIDOR',
+        audit: '5-GATE PERIODIC PHYSICS AUDIT',
         hpc: 'COMPUTE CORE · HPC / SLURM EXECUTION',
         guardLabel: 'submit_guard',
         triadNodes: ['AGENT · BUILDER', 'AGENT · CRITIC A', 'AGENT · CRITIC B'],
         triadNodesShort: ['BUILDER', 'CRITIC A', 'CRITIC B'],
         specFreezeTag: 'SPEC FROZEN · v1.0',
-        defectTag: '[INTERCEPTED · VACUUM LRC / IMAGE CLASH]',
+        defectTag: '[INTERCEPTED · DIPOLE CORRECTION / PERIODIC-IMAGE OVERLAP]',
         defectTagShort: '[INTERCEPTED · GEOM / PHYS]',
         verifiedTag: '[5/5 VERIFIED]',
-        arbitrationTag: 'PAW / QE ARBITRATION FALLBACK',
+        arbitrationTag: 'INDEPENDENT PLANE-WAVE CROSS-CHECK (QE · PAW)',
         gates: ['01 SPEC', '02 CONV', '03 GEOM', '04 PHYS', '05 ARCHIVE'],
         pillars: [
           { en: 'Cross-Debate & Spec Freeze' },
           { en: 'Pre-Flight Cost & Env Guard' },
-          { en: '5-Step Periodic Physics Audit' },
+          { en: '5-Gate Periodic Physics Audit' },
           { en: 'Cross-Engine Verification' },
         ],
         telemetrySteps: [
@@ -866,53 +753,53 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
           'ALL GATES PASSED · SLURM HPC DISPATCH',
         ],
         captions: [
-          '01 · Molecular vertices coalesce into the adversarial debate triad',
-          '02 · Spec freeze → submit_guard → 5-step periodic physics corridor',
-          '03 · Geometry & physics hazard caught → parabolic return → [5/5 VERIFIED]',
-          '04 · Verified 5/5 multi-lane buses drive the 3D compute processor',
+          '01 · Three heterogeneous agents cross-examine the model setup',
+          '02 · Spec frozen → submit_guard pre-flight → five-gate physics audit',
+          '03 · Geometry/physics defect intercepted, revised, re-verified (5/5)',
+          '04 · Verified inputs dispatched to the HPC cluster',
         ],
       },
       hardwareStage: {
         eyebrow: '03 / HARDWARE & ELECTRONICS',
-        scrollCaption: 'Scroll to trigger full-screen precision Super Assembly & POST ignition',
+        scrollCaption: 'Keep scrolling to assemble the system and boot to POST',
         postReadyTag: 'POST · BIOS READY',
         captions: [
-          '01 · Compute CPU relay center-lock → Full-screen exploded CAD showcase',
-          '02 · Phase A · ATX PCB glides center & CPU drops onto LGA socket',
-          '03 · Phase B · M.2 NVMe & 4× DDR5 staggered snap with PCB bus ignition',
-          '04 · Phase C · Dual-tower cooler press & triple-fan GPU docks PCIe x16',
-          '05 · Phase D · Top cover closure · POST / BIOS READY & thermal airflow',
+          '01 · The CPU takes center stage → full exploded view',
+          '02 · Phase A · Motherboard in place; CPU seats into the LGA socket',
+          '03 · Phase B · M.2 NVMe and 4× DDR5 DIMMs slot in; traces light up',
+          '04 · Phase C · Dual-tower air cooler mounted; triple-fan GPU seats in the PCIe x16 slot',
+          '05 · Phase D · Case closed · POST passed · airflow established',
         ],
         callouts: {
           cpu: 'CPU / VRM',
-          gpu: 'GPU FIN-STACK',
+          gpu: 'GPU HEATSINK',
           ddr5: 'DDR5 BUS',
           bios: 'BIOS / WOL',
         },
         subLabels: {
-          cpu: 'LGA Die · Dual-Tower · VRM Phases',
-          gpu: 'Triple Curved-Blade · Fin Array',
-          ddr5: '4× DIMM · Signal Bus Traces',
-          bios: 'CMOS · Firmware · Remote Wake',
+          cpu: 'LGA Socket · Dual-Tower Cooler · VRM',
+          gpu: 'Triple-Fan · Dense Fin Stack',
+          ddr5: '4× DIMM · Length-Matched Traces',
+          bios: 'UEFI Tuning · Wake-on-LAN',
         },
       },
-      indexEyebrow: '04 / SELECTED WORKS',
-      indexTitle: 'Selected Works',
-      indexSubtitle: 'Representative work spanning first-principles computation, automated research engineering, and low-level hardware craft.',
-      indexHoverHint: 'Select any entry to expand structured case details',
+      indexEyebrow: '04 / SELECTED WORK',
+      indexTitle: 'Selected Work',
+      indexSubtitle: 'Representative work spanning first-principles computation, automated research engineering, and hands-on hardware craft.',
+      indexHoverHint: 'Select an entry to expand',
       about: {
-        eyebrow: 'PROFILE & CAPABILITIES',
-        sectionTitle: 'Credentials & Capability Map',
-        pullQuote: 'Amplifying research precision through engineered automation, and understanding software and hardware from first principles.',
+        eyebrow: 'BACKGROUND & EXPERTISE',
+        sectionTitle: 'Background & Expertise',
+        pullQuote: 'I build automation that makes research more rigorous—and reason about hardware and software from first principles.',
         paragraphs: [
-          'I am Chenggan Deng, an undergraduate researcher in Materials Science & Engineering at South China Agricultural University (Guangzhou). My work spans wet and dry electrode fabrication, glovebox coin-cell assembly, and electrochemical testing alongside finite-cluster (ORCA 6.1) and periodic (CP2K 2023.2) first-principles DFT modeling.',
-          'Beyond the lab bench and compute cluster, I design rule-driven multi-agent HPC workflows and maintain desktop PC hardware with the SCAU Computer Maintenance Team. These threads share one habit: looking past surface parameters and turning fragile, repetitive steps into rigorous, reproducible systems.',
+          'I am Chenggan Deng, an undergraduate researcher in Materials Science and Engineering at South China Agricultural University (SCAU, Guangzhou). My work spans wet and dry electrode fabrication, glovebox coin-cell assembly, and electrochemical testing alongside finite-cluster (ORCA 6.1) and periodic (CP2K 2023.2) first-principles DFT modeling.',
+          'What ties these together is a habit: look past the spec sheet to the underlying mechanism, then turn fragile, repetitive steps into reproducible systems—whether in multi-agent Slurm audit pipelines or hands-on desktop PC hardware with the SCAU Computer Maintenance Team.',
         ],
-        credentialsHeading: 'Credentials & Coordinates',
+        credentialsHeading: 'Background',
         credentials: [
           {
             label: 'Education',
-            primary: 'South China Agricultural University · B.Eng. Candidate in Materials Science & Engineering',
+            primary: 'South China Agricultural University (SCAU) · B.Eng. student in Materials Science and Engineering',
             secondary: 'Guangzhou, China',
           },
           {
@@ -923,10 +810,10 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
           {
             label: 'Engineering',
             primary: 'Member, SCAU Computer Maintenance Team',
-            secondary: 'Multi-agent Slurm audit pipelines · PC diagnostics & BIOS/firmware tuning · Cross-city Wake-on-LAN & self-hosted routing',
+            secondary: 'Multi-agent Slurm audit pipelines · PC diagnostics & BIOS/firmware tuning · Cross-city Wake-on-LAN & policy-based routing',
           },
         ],
-        capabilitiesHeading: 'Capability Map',
+        capabilitiesHeading: 'Expertise',
         capabilities: [
           {
             index: '01',
@@ -984,116 +871,32 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
         deliverable: 'Deliverables & Links',
         repoLink: 'Explore code & updates on GitHub',
         readFullCase: 'Read full case study',
-        backToProjects: 'Back to Selected Works',
-        visualEvidence: 'Visual Evidence',
-        deepDive: 'Full Engineering Breakdown',
-        prevProject: 'Previous Work',
-        nextProject: 'Next Work',
+        backToProjects: 'Back to Selected Work',
+        visualEvidence: 'Figures',
+        deepDive: 'Deep Dive',
+        prevProject: 'Previous Project',
+        nextProject: 'Next Project',
         expandHint: 'Expand',
         collapseHint: 'Collapse',
-        mdxSlotLabel: 'Reserved for full renders and MDX essays.',
-      },
-      caseStudies: {
-        'periodic-dft-audit': {
-          indexTag: '01 · COMPUTATIONAL / HPC',
-          context:
-            'Periodic DFT calculations carry steep compute budgets and tightly coupled physical settings. Single-model input generation frequently overlooks cutoff consistency, periodic image-clash clearance, vacuum dipole corrections, BSSE rules, or SCF convergence criteria, risking wasted HPC queue hours and non-reproducible results.',
-          architecture:
-            'Architected a four-stage adversarial engineering pipeline on CP2K 2023.2 and Slurm HPC, turning ad-hoc manual review into a deterministic, blockable, and auditable closed loop:',
-          architectureStages: [
-            {
-              step: '01',
-              title: 'Cross-Debate & Double-Blind Spec Freeze',
-              detail: 'Heterogeneous Builder / Critic A / Critic B agents cross-examine modeling choices under double-blind review, locking functionals, basis sets, dispersion, and thresholds into a versioned spec prior to runs.',
-            },
-            {
-              step: '02',
-              title: 'Pre-Flight Guardrail (submit_guard)',
-              detail: 'Enforces core-hour budgets, partition/resource ceilings, environment readiness, and input integrity checks right before Slurm submission to prevent runaway jobs.',
-            },
-            {
-              step: '03',
-              title: '5-Step Periodic Physics Audit (check_cp2k)',
-              detail: 'Automated post-run inspection across 01 SPEC identity → 02 CONV SCF/geometry convergence → 03 GEOM periodic image-clash clearance → 04 PHYS cutoff/BSSE/vacuum dipole & dispersion rules → 05 ARCHIVE arithmetic check.',
-            },
-            {
-              step: '04',
-              title: 'Cross-Engine Arbitration & Lineage Archive',
-              detail: 'Maintains a PAW / QE cross-engine arbitration fallback for sensitive edge cases while archiving parameter hashes, audit reports, and full input-output provenance.',
-            },
-          ],
-          stack: [
-            'CP2K 2023.2',
-            'Slurm HPC',
-            'Multi-Agent Cross-Debate',
-            'submit_guard',
-            'check_cp2k (5-Step)',
-            'PAW / QE Cross-Check',
-            'Lineage Archive',
-          ],
-          deliverable:
-            'Multi-agent blind-audit & spec-freeze protocol, pre-flight submit_guard cost/env gate, 5-step check_cp2k automated physics verifier, and provenance-tracked archival toolchain.',
-        },
-        'zn-i2-orca-kit': {
-          indexTag: '02 · COMPUTATIONAL / CLI',
-          context:
-            'Screening polyiodide host adsorption in aqueous Zn–I₂ batteries spans many cluster configurations where manual input preparation and parsing are error-prone and hard to reproduce.',
-          architecture:
-            'Completed a 16-system host–iodine finite-cluster adsorption study in ORCA 6.1 and packaged input generation, validation, and post-processing into a zero-dependency Python CLI toolkit with unit tests.',
-          stack: ['ORCA 6.1', 'Python CLI', 'Zero-Dependency', 'Unit Tests', 'Zn–I₂ Batteries'],
-          deliverable: 'orca-cluster-kit zero-dependency CLI toolkit and reproducible adsorption workflow.',
-        },
-        'hrtem-fft-blender': {
-          indexTag: '03 · IMAGING / VISUAL',
-          context:
-            'Manual HRTEM lattice-fringe spacing measurement and schematic scientific figure creation often struggle to balance quantitative consistency with visual clarity.',
-          architecture:
-            'Developed a Python FFT toolkit for quantitative HRTEM lattice-fringe annotation alongside procedural Blender (bpy) scripts for publication-grade 3D mechanism renders.',
-          stack: ['Python', 'FFT Analysis', 'HRTEM', 'Blender bpy', 'Scientific Rendering'],
-          deliverable: 'Reusable FFT lattice-spacing annotation toolkit and procedural Blender rendering scripts.',
-        },
-        'hardware-ops-notes': {
-          indexTag: '04 · HARDWARE / INFRA',
-          context:
-            'Cross-campus research and daily workstation upkeep require dependable fault isolation, reliable remote wake paths, and observable multi-endpoint routing.',
-          architecture:
-            'Documented campus PC repair diagnostics alongside cross-city Wake-on-LAN infrastructure, self-hosted API gateway monitoring, and desktop automation tooling.',
-          stack: ['Hardware Diagnostics', 'BIOS & Firmware', 'Wake-on-LAN', 'Self-Hosted Routing', 'Desktop Automation'],
-          deliverable: 'Practical diagnostics notes, remote-wake architecture, and self-hosted gateway tooling.',
-        },
       },
       connect: {
         eyebrow: '05 / CONNECT & COLLABORATION',
-        title: 'Open to thoughtful exchange & collaboration.',
-        desc: 'Always glad to connect on computational electrochemistry, AI research automation pipelines, or desktop hardware and low-level networking engineering.',
+        title: 'Open to conversations and collaboration.',
+        desc: 'Happy to talk computational electrochemistry, AI-driven research automation, or PC hardware and networking.',
         copyEmail: 'Copy email',
         copiedEmail: 'Copied to clipboard',
         openMail: 'Send email',
         visitGithub: 'Visit GitHub',
         aetherPrompt: 'The counterpart: twilight cinema, audio notes & games',
-        aetherCta: 'Enter AETHER (淼金QWQ)',
+        aetherCta: 'Enter AETHER',
       },
-      tierNames: {
-        1: 'TIER 01',
-        2: 'TIER 02',
-        3: 'TIER 03',
-      },
-      statusLabels: {
-        'In Progress': 'In Progress',
-        Completed: 'Completed',
-        Ongoing: 'Ongoing',
-      },
-      bridgeEyebrow: 'PHASE TRANSITION',
-      bridgeTitle: 'Enter Another Dimension',
-      bridgeSubtitle: 'Step away from restrained precision into a borderless dusk sky.',
-      bridgeCta: 'Enter AETHER',
     },
     notes: {
       eyebrow: 'NOTES · TECHNICAL & RESEARCH LOG',
       title: 'Engineering & Research Notes',
       subtitle: 'Obsidian-authored notes on first-principles DFT, multi-agent HPC engineering, and hardware troubleshooting.',
       filterAll: 'All',
-      emptyTitle: 'Notes Archive Preparing',
+      emptyTitle: 'Notes coming soon',
       emptyDesc: 'No public notes have been published yet. Once the first note is marked public, it appears here automatically.',
       backHome: 'Return Home',
       backToList: 'Back to Notes',
@@ -1105,7 +908,7 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
       nextNote: 'Next Note',
       copyCode: 'Copy',
       copiedCode: 'Copied',
-      originalLangHint: 'Article body authored primarily in Chinese.',
+      originalLangHint: 'This article is written in Chinese.',
     },
     aether: {
       englishNotice: 'English navigation active; AETHER salon copy remains authored in Chinese.',
@@ -1129,18 +932,11 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
         '拒绝空泛鸡汤和营销号腔调。',
       ],
       brandsHeading: 'Admired Brands & Engineering Philosophy',
-      emptyManifestoProd: 'Personal principles and admired brands will emerge once completed in persona.yaml.',
+      emptyManifestoProd: 'Personal principles and admired brands will emerge once completed.',
       devFootnote: 'DEV · Fill in persona.yaml',
       returnEyebrow: 'RETURN TO ORDER',
       returnTitle: 'Return to Precision & Stillness',
-      returnCta: 'Return ORDER',
-    },
-    index: {
-      eyebrow: 'PHASE TRANSITION · DUAL-MODE HOMEPAGE',
-      lead: 'The V2 borderless gallery and cinematic space showcase is ready. Open /sandbox to experience both distinct dimensions.',
-      enterSandbox: 'Open /sandbox · ORDER',
-      enterAether: 'Enter AETHER Mode',
-      note: 'Supports ?mode=aether URL entry · Zero-FOUC boot · Radial View Transitions',
+      returnCta: 'Back to ORDER',
     },
   },
 };
