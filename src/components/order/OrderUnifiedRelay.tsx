@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUpRight, Check, Copy } from 'lucide-react';
 import { RelayDirector, renderStaticRelayFrame } from '../../engine/core/RelayDirector';
-import { RELAY_SCENE_REGISTRY } from '../../engine/registry';
+import { MOBILE_PACING_SCALE, getPacingDistancePx } from '../../engine/core/scroll-pacing';
+import { RELAY_SCENE_REGISTRY, getRelayScenePlugin } from '../../engine/registry';
 import { copyToClipboard } from '../../lib/clipboard';
 import { getDictionary } from '../../lib/i18n';
 import { announceStatus } from '../../lib/live-announcer';
@@ -14,6 +15,17 @@ import type { PersonaData } from '../../lib/types';
 interface OrderUnifiedRelayProps {
   persona: PersonaData;
   contacts: OrderContacts;
+}
+
+/**
+ * Scroll track height for a scene. Fixed px rather than svh: a flick covers the same
+ * distance on every screen size. Sticky scenes add the viewport they stay pinned for.
+ */
+function trackHeight(sceneId: string): string {
+  const scene = getRelayScenePlugin(sceneId);
+  const px = scene?.pacing ? getPacingDistancePx(scene.pacing) : 1000;
+  const travel = `${px}px * var(--track-scale)`;
+  return scene?.trackMode === 'sticky' ? `calc(100svh + ${travel})` : `calc(${travel})`;
 }
 
 function usePrefersReducedMotion(): boolean {
@@ -430,7 +442,12 @@ export default function OrderUnifiedRelay({ persona, contacts }: OrderUnifiedRel
         className="pointer-events-none fixed inset-0 z-0 h-svh w-full"
       />
 
-      <div ref={tracksContainerRef} data-cinema-fade="tracks" className="relative">
+      <div
+        ref={tracksContainerRef}
+        data-cinema-fade="tracks"
+        className="relative [--track-scale:var(--track-scale-mobile)] md:[--track-scale:1]"
+        style={{ '--track-scale-mobile': MOBILE_PACING_SCALE } as CSSProperties}
+      >
         {/* ==================== SHARED CONTINUOUS STICKY STAGE (00 + 01 + 02 + 03, ZERO DEAD GAPS) ==================== */}
         <div className="relative z-10">
           <div className="pointer-events-none absolute inset-0 z-20">
@@ -761,24 +778,27 @@ export default function OrderUnifiedRelay({ persona, contacts }: OrderUnifiedRel
             </div>
           </div>
 
-          {/* Semantic Zero-Gap Timeline Tracks (100px/notch calibrated, light mobile floors) */}
+          {/* Semantic Zero-Gap Timeline Tracks: heights come from each scene's `pacing` knots */}
           <section
             id="order-hero"
             data-relay-scene="hero-orbit"
-            className="relative h-[clamp(340px,42svh,440px)] w-full md:h-[clamp(420px,46svh,500px)]"
+            className="relative w-full"
+            style={{ height: trackHeight('hero-orbit') }}
           />
 
           <section
             id="order-dft"
             data-relay-scene="coin-cell-dft"
-            className="relative h-[clamp(1650px,215svh,2150px)] w-full scroll-mt-16 md:h-[clamp(2200px,240svh,2500px)]"
+            className="relative w-full scroll-mt-16"
+            style={{ height: trackHeight('coin-cell-dft') }}
           />
 
           {tierAgent && (
             <section
               id="order-agent"
               data-relay-scene="agent-audit"
-              className="relative h-[clamp(1150px,148svh,1480px)] w-full scroll-mt-16 md:h-[clamp(1500px,162svh,1700px)]"
+              className="relative w-full scroll-mt-16"
+              style={{ height: trackHeight('agent-audit') }}
             />
           )}
 
@@ -786,7 +806,8 @@ export default function OrderUnifiedRelay({ persona, contacts }: OrderUnifiedRel
             <section
               id="order-hardware"
               data-relay-scene="pc-assembly"
-              className="relative h-[calc(100svh+clamp(1250px,155svh,1600px))] w-full scroll-mt-16 md:h-[calc(100svh+clamp(1550px,170svh,1800px))]"
+              className="relative w-full scroll-mt-16"
+              style={{ height: trackHeight('pc-assembly') }}
             />
           )}
         </div>

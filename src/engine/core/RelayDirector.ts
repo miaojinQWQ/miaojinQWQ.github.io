@@ -1,10 +1,12 @@
-import { clamp, lerp, smoothstep } from '../../lib/canvas3d';
+import { PageScroll } from './page-scroll';
+import { clamp } from '../../lib/canvas3d';
 import {
   navigateToY,
   notifyActiveNavSection,
   registerRelayNavigationBridge,
 } from '../../lib/navigation';
 import type { SiteLang, SiteMode } from '../../lib/types';
+import { type StageGeometry, StageMotion } from './scroll-feel';
 import { createEmptyHandoffState, createThemePalette } from './theme';
 import { RelayTimeline } from './timeline';
 import type {
@@ -16,20 +18,37 @@ import type {
   TimelineSnapshot,
 } from './types';
 
-export const MAX_DELTA_TIME_SEC = 0.05;
-/** Crisp-Cream continuous adaptive damping bounds: gentle wheel ticks stay silky, fast scrolls stay ultra-responsive */
-export const DESKTOP_SCROLL_LAMBDA_MIN = 11.5;
-export const DESKTOP_SCROLL_LAMBDA_MAX = 26.0;
-export const COARSE_SCROLL_LAMBDA_MIN = 26.0;
-export const COARSE_SCROLL_LAMBDA_MAX = 32.0;
-export const DEFAULT_SCROLL_LAMBDA = DESKTOP_SCROLL_LAMBDA_MIN;
-export const COARSE_SCROLL_LAMBDA = COARSE_SCROLL_LAMBDA_MIN;
-export const ADAPTIVE_DELTA_LOW_PX = 64;
-export const ADAPTIVE_DELTA_HIGH_PX = 420;
-export const NAV_BOOST_SCROLL_LAMBDA = 28.0;
-export const POINTER_LAMBDA = 7.2;
 /** Cap total 2D canvas backing-store pixels (~15 MP) so 2560x1440@1.5/2.0 & 1080p@2.5 render at full native DPR */
 export const MAX_CANVAS_PIXELS = 15_000_000;
+/** Quiet time that counts as "scrolling ended" where the `scrollend` event is missing */
+const SCROLL_END_FALLBACK_MS = 140;
+/** A scroll this long after the last wheel/key event was not caused by it */
+const GESTURE_FRESH_MS = 600;
+/** Silence after which a swipe that had to be stopped by locking the page is over */
+const SCROLL_LOCK_MS = 200;
+/** Finger travel before a touch counts as a vertical swipe rather than a tap */
+const TOUCH_SLOP_PX = 3;
+/** Lift-off speed is measured over this much of the finger's latest movement */
+const TOUCH_VELOCITY_WINDOW_MS = 90;
+
+/** +1 / -1 for keys that page through the stage, 0 for everything else. */
+function getKeyDirection(e: KeyboardEvent): number {
+  if (e.ctrlKey || e.metaKey || e.altKey) return 0;
+  if (e.key === 'ArrowDown' || e.key === 'PageDown') return 1;
+  if (e.key === 'ArrowUp' || e.key === 'PageUp') return -1;
+  if (e.key !== ' ') return 0;
+  const onControl = e.target instanceof Element && e.target.closest('a, button, summary');
+  return onControl ? 0 : e.shiftKey ? -1 : 1;
+}
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || Boolean(target.closest('input, textarea, select')))
+  );
+}
+/** Without a drawn frame for this long, the page (not the hand) has paused */
+const FRAME_STALL_MS = 100;
 const IDLE_STREAK_THRESHOLD = 30;
 const IDLE_FRAME_INTERVAL_MS = 1000 / 24;
 
@@ -62,30 +81,6 @@ export function resolveTopNavActiveSectionId(
 }
 
 /**
- * Pure C¹ smoothstep adaptive damping solver (zero discrete if/else threshold jumps).
- */
-export function computeAdaptiveScrollLambda(deltaPx: number, isCoarse: boolean): number {
-  const t = smoothstep(ADAPTIVE_DELTA_LOW_PX, ADAPTIVE_DELTA_HIGH_PX, Math.abs(deltaPx));
-  return isCoarse
-    ? lerp(COARSE_SCROLL_LAMBDA_MIN, COARSE_SCROLL_LAMBDA_MAX, t)
-    : lerp(DESKTOP_SCROLL_LAMBDA_MIN, DESKTOP_SCROLL_LAMBDA_MAX, t);
-}
-
-/**
- * Frame-rate independent exponential damping step with strict dt upper-bound guard.
- */
-export function stepExponentialDamping(
-  current: number,
-  target: number,
-  lambda: number,
-  rawDtSec: number,
-): number {
-  const dt = clamp(rawDtSec, 0.0001, MAX_DELTA_TIME_SEC);
-  const alpha = 1 - Math.exp(-lambda * dt);
-  return current + (target - current) * alpha;
-}
-
-/**
  * Computes effective DPR capped at 2.5 and bounded by the pixel budget.
  */
 export function computeBudgetedDpr(cssWidth: number, cssHeight: number, rawDpr: number): number {
@@ -95,67 +90,6 @@ export function computeBudgetedDpr(cssWidth: number, cssHeight: number, rawDpr: 
     return capped;
   }
   return clamp(Math.sqrt(MAX_CANVAS_PIXELS / pixels), 1, capped);
-}
-
-/**
- * Headless scroll & pointer damping controller shared by RelayDirector and unit tests.
- */
-export class RelayDampingController {
-  public targetScrollY: number;
-  public smoothScrollY: number;
-  public scrollVelocity = 0;
-  public targetPx = 0;
-  public targetPy = 0;
-  public px = 0;
-  public py = 0;
-  public coarsePointer = false;
-  public navBoost = false;
-  public suppressTransientFrames = 0;
-
-  constructor(initialScrollY = 0) {
-    this.targetScrollY = initialScrollY;
-    this.smoothScrollY = initialScrollY;
-  }
-
-  public setTargetScrollY(y: number): void {
-    this.targetScrollY = y;
-  }
-
-  public setTargetPointer(nx: number, ny: number): void {
-    this.targetPx = clamp(nx, -1, 1);
-    this.targetPy = clamp(ny, -1, 1);
-  }
-
-  public syncImmediate(scrollY: number, clearTransients = false): void {
-    this.targetScrollY = scrollY;
-    this.smoothScrollY = scrollY;
-    this.scrollVelocity = 0;
-    if (clearTransients) {
-      this.suppressTransientFrames = 2;
-    }
-  }
-
-  public step(rawDtSec: number): { dt: number; suppressTransients: boolean } {
-    const dt = clamp(rawDtSec, 0.0001, MAX_DELTA_TIME_SEC);
-    const prevY = this.smoothScrollY;
-    const deltaPx = this.targetScrollY - this.smoothScrollY;
-    const adaptiveLambda = computeAdaptiveScrollLambda(deltaPx, this.coarsePointer);
-    const lambda = this.navBoost
-      ? Math.max(adaptiveLambda, NAV_BOOST_SCROLL_LAMBDA)
-      : adaptiveLambda;
-    this.smoothScrollY = stepExponentialDamping(this.smoothScrollY, this.targetScrollY, lambda, dt);
-    this.scrollVelocity = (this.smoothScrollY - prevY) / dt;
-
-    this.px = stepExponentialDamping(this.px, this.targetPx, POINTER_LAMBDA, dt);
-    this.py = stepExponentialDamping(this.py, this.targetPy, POINTER_LAMBDA, dt);
-
-    const suppress = this.suppressTransientFrames > 0;
-    if (this.suppressTransientFrames > 0) {
-      this.suppressTransientFrames -= 1;
-    }
-
-    return { dt, suppressTransients: suppress };
-  }
 }
 
 export interface RelaySiteSnapshot {
@@ -181,7 +115,7 @@ export interface RelayDirectorOptions {
  * Central orchestrator for the unified full-viewport 3D relay engine.
  * Owns:
  *  - requestAnimationFrame loop with idle 24fps throttle & offscreen/hidden/context-lost auto-sleep
- *  - Frame-rate independent exponential damping with dt <= 50ms protection
+ *  - Picture-by-picture snapping inside the pinned stage (see scroll-feel.ts); the page below scrolls natively
  *  - Pixel-budgeted DPR scaling (<= 4.2MP) + ResizeObserver on canvas + coarse-pointer URL-bar jitter lock
  *  - Orientation / visualViewport 2-frame delayed re-measure & bfcache pageshow recovery
  *  - Ordered scene lifecycle (reverse onExit -> forward onEnter -> render -> updateHud)
@@ -192,7 +126,7 @@ export class RelayDirector {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly plugins: readonly RelayScenePlugin[];
   private readonly timeline: RelayTimeline;
-  private readonly damping: RelayDampingController;
+  private readonly damping: StageMotion;
   private readonly getSiteState: () => RelaySiteSnapshot;
   private readonly getHudBindings?: () => RelayHudBindings;
   private readonly tracksContainer: HTMLElement | null;
@@ -220,6 +154,20 @@ export class RelayDirector {
   private lastHudLang: SiteLang | '' = '';
   private lastHudDark: boolean | null = null;
   private lastRulerStage = -1;
+
+  private scrollEndTimer = 0;
+  private lastGestureAt = Number.NEGATIVE_INFINITY;
+  private lastWheelAt = Number.NEGATIVE_INFINITY;
+  private lastStallAt = Number.NEGATIVE_INFINITY;
+  private readonly page = new PageScroll({
+    read: () => window.scrollY,
+    write: (y) => window.scrollTo({ top: y, behavior: 'instant' }),
+  });
+  private scrollLockTimer = 0;
+  private navHeaderHeight = 0;
+  private isTouching = false;
+  /** Set from touchstart until its momentum has died out (which sends no input events) */
+  private isTouchScroll = false;
 
   private navSectionTops: { id: string; top: number }[] = [];
   private mutationObserver: MutationObserver | null = null;
@@ -267,7 +215,7 @@ export class RelayDirector {
 
     this.timeline = new RelayTimeline(this.plugins);
     const initialY = typeof window !== 'undefined' ? window.scrollY : 0;
-    this.damping = new RelayDampingController(initialY);
+    this.damping = new StageMotion(initialY, () => this.getStage());
   }
 
   public start(): void {
@@ -286,7 +234,7 @@ export class RelayDirector {
       this.root,
       () => {
         this.measureTopNavSections();
-        this.damping.setTargetScrollY(window.scrollY);
+        this.followPage();
         this.syncTopNavActiveSection();
         this.wakeFromIdle();
       },
@@ -303,6 +251,7 @@ export class RelayDirector {
       syncImmediate: (opts) => {
         this.timeline.measureFromDOM(this.root, this.h);
         this.measureTopNavSections();
+        this.page.release();
         this.damping.syncImmediate(window.scrollY, Boolean(opts?.clearTransients));
         this.syncTopNavActiveSection();
         this.idleStreakFrames = 0;
@@ -311,6 +260,11 @@ export class RelayDirector {
       },
       setNavBoost: (active) => {
         this.damping.navBoost = active;
+        if (active) {
+          this.damping.cancel();
+          this.page.release();
+          this.unlockScroll();
+        }
         if (active) this.wakeFromIdle();
       },
       resolveSceneJumpY: (anchorOrSceneId, localProgress) => {
@@ -323,10 +277,159 @@ export class RelayDirector {
       },
     });
 
+    const hasScrollEnd = 'onscrollend' in window;
+
+    const isStageInputBlocked = () =>
+      this.getSiteState().mode !== 'order' || document.querySelector('dialog[open]') !== null;
+
     const onScroll = () => {
-      this.damping.setTargetScrollY(window.scrollY);
+      const y = window.scrollY;
+      if (this.damping.ownsPage || this.page.isHolding) {
+        // Our own scrollTo() echoing back; anything else (scrollbar, find-in-page) takes over
+        if (this.scrollLockTimer !== 0 || this.page.isEcho(y)) return;
+        this.damping.cancel();
+        this.page.release();
+      }
+      this.damping.directJump =
+        !this.isTouchScroll && performance.now() - this.lastGestureAt >= GESTURE_FRESH_MS;
+      this.damping.setTargetScrollY(y);
       this.syncTopNavActiveSection();
       this.wakeFromIdle();
+      // Momentum after lift-off keeps pushing a pending timer back until it has died out
+      if (!hasScrollEnd || this.scrollEndTimer !== 0) scheduleScrollEnd();
+    };
+
+    const cancelScrollEndTimer = () => {
+      window.clearTimeout(this.scrollEndTimer);
+      this.scrollEndTimer = 0;
+    };
+
+    const onScrollEnd = () => {
+      cancelScrollEndTimer();
+      if (this.isDisposed || this.isTouching || this.damping.ownsPage || this.page.isHolding) return;
+      this.isTouchScroll = false;
+      if (isStageInputBlocked()) return;
+      this.damping.setTargetScrollY(window.scrollY);
+      this.damping.release();
+      // Already showing the right picture: no passage to play, but the page itself ran ahead
+      if (
+        !this.damping.ownsPage &&
+        Math.abs(this.damping.targetScrollY - window.scrollY) > 1
+      ) {
+        this.page.write(this.damping.targetScrollY, performance.now());
+      }
+      this.wakeFromIdle();
+    };
+
+    const scheduleScrollEnd = () => {
+      cancelScrollEndTimer();
+      this.scrollEndTimer = window.setTimeout(onScrollEnd, SCROLL_END_FALLBACK_MS);
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || isStageInputBlocked()) return;
+      const held = this.damping.isWheelHeld(e.timeStamp);
+      // A clearly sideways swipe stays the browser's (back / forward)
+      if (!held && (e.deltaY === 0 || Math.abs(e.deltaX) > Math.abs(e.deltaY) * 2)) return;
+      const now = performance.now();
+      this.lastGestureAt = now;
+      let taken = held;
+      if (e.deltaY !== 0) {
+        const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? this.h : 1;
+        // Frozen right now, or thawed since the previous wheel event
+        const stalled =
+          this.isRunning &&
+          (now - this.lastNow > FRAME_STALL_MS || this.lastStallAt > this.lastWheelAt);
+        this.lastWheelAt = now;
+        taken = this.damping.wheel(e.deltaY * unit, e.timeStamp, stalled);
+      }
+      if (!taken) {
+        this.unlockScroll();
+        return;
+      }
+      // Browsers decide on a swipe's very first event, sideways wobble included. If that one
+      // got through, the rest of the swipe can only be stopped by locking the page.
+      if (e.cancelable) e.preventDefault();
+      else this.lockScroll();
+      this.wakeFromIdle();
+    };
+
+    const onStageKey = (e: KeyboardEvent) => {
+      // These ask for a place, not a passage, even right after a swipe
+      if (e.key === 'Home' || e.key === 'End') this.lastGestureAt = Number.NEGATIVE_INFINITY;
+      const dir = getKeyDirection(e);
+      if (dir === 0 || e.defaultPrevented || isTypingTarget(e.target) || isStageInputBlocked()) {
+        return;
+      }
+      this.lastGestureAt = performance.now();
+      if (this.damping.key(dir, e.repeat)) {
+        e.preventDefault();
+        this.wakeFromIdle();
+      }
+    };
+
+    // null = undecided, false = the browser's (tap, pinch, sideways, or outside the stage)
+    let touchCaptured: boolean | null = null;
+    let touchStart = { x: 0, y: 0 };
+    let touchTrail: { t: number; y: number }[] = [];
+
+    const onTouchStart = (e: TouchEvent) => {
+      cancelScrollEndTimer();
+      this.isTouching = true;
+      this.isTouchScroll = true;
+      if (e.touches.length > 1) {
+        if (touchCaptured) this.damping.endDrag(0);
+        touchCaptured = false;
+        return;
+      }
+      const touch = e.touches[0];
+      const zoomed = (window.visualViewport?.scale ?? 1) > 1.01;
+      touchCaptured = zoomed || isStageInputBlocked() ? false : null;
+      touchStart = { x: touch.clientX, y: touch.clientY };
+      touchTrail = [{ t: e.timeStamp, y: touch.clientY }];
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (touchCaptured === false) return;
+      const touch = e.touches[0];
+      const pulled = touchStart.y - touch.clientY;
+      if (touchCaptured === null) {
+        const sideways = Math.abs(touch.clientX - touchStart.x);
+        if (Math.max(sideways, Math.abs(pulled)) < TOUCH_SLOP_PX) {
+          // iOS starts scrolling for good unless the very first move is claimed
+          if (e.cancelable && this.damping.canMove(1) && this.damping.canMove(-1)) {
+            e.preventDefault();
+          }
+          return;
+        }
+        touchCaptured =
+          e.cancelable && Math.abs(pulled) >= sideways && this.damping.beginDrag(Math.sign(pulled));
+        if (!touchCaptured) return;
+      }
+      e.preventDefault();
+      touchTrail.push({ t: e.timeStamp, y: touch.clientY });
+      while (e.timeStamp - touchTrail[0].t > TOUCH_VELOCITY_WINDOW_MS) touchTrail.shift();
+      this.damping.moveDrag(pulled);
+      this.wakeFromIdle();
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length > 0) return;
+      this.isTouching = false;
+      if (touchCaptured) {
+        const first = touchTrail[0];
+        const last = touchTrail[touchTrail.length - 1];
+        // A finger that paused before lifting is not flicking
+        const paused = e.timeStamp - last.t > TOUCH_VELOCITY_WINDOW_MS;
+        const elapsed = Math.max(8, last.t - first.t);
+        this.damping.endDrag(paused ? 0 : ((first.y - last.y) / elapsed) * 1000);
+        this.isTouchScroll = false;
+        this.wakeFromIdle();
+      } else {
+        // Lifting without a flick may produce no further scroll events at all
+        scheduleScrollEnd();
+      }
+      touchCaptured = false;
     };
 
     // Only track real mouse hover parallax; ignore touch taps so canvas never jolts
@@ -343,7 +446,7 @@ export class RelayDirector {
       this.resize(false);
       this.timeline.measureFromDOM(this.root, this.h);
       this.measureTopNavSections();
-      this.damping.setTargetScrollY(window.scrollY);
+      this.followPage();
       this.syncTopNavActiveSection();
       this.wakeFromIdle();
     };
@@ -357,7 +460,7 @@ export class RelayDirector {
           this.resize(true);
           this.timeline.measureFromDOM(this.root, this.h);
           this.measureTopNavSections();
-          this.damping.setTargetScrollY(window.scrollY);
+          this.followPage();
           this.syncTopNavActiveSection();
           this.idleStreakFrames = 0;
           this.renderCurrentFrame(0.016, false, true);
@@ -384,6 +487,7 @@ export class RelayDirector {
       this.resize(true);
       this.timeline.measureFromDOM(this.root, this.h);
       this.measureTopNavSections();
+      this.page.release();
       this.damping.syncImmediate(window.scrollY, true);
       this.syncTopNavActiveSection();
       this.idleStreakFrames = 0;
@@ -414,6 +518,13 @@ export class RelayDirector {
     };
 
     window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('scrollend', onScrollEnd);
+    window.addEventListener('wheel', onWheel, { passive: false });
+    window.addEventListener('keydown', onStageKey);
+    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: false });
+    window.addEventListener('touchend', onTouchEnd, { passive: true });
+    window.addEventListener('touchcancel', onTouchEnd, { passive: true });
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener('resize', onResize, { passive: true });
     window.addEventListener('orientationchange', onOrientationChange, { passive: true });
@@ -424,7 +535,16 @@ export class RelayDirector {
     this.canvas.addEventListener('contextrestored', onContextRestored);
 
     this.cleanupListeners.push(() => {
+      cancelScrollEndTimer();
+      this.unlockScroll();
       window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('scrollend', onScrollEnd);
+      window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('keydown', onStageKey);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchend', onTouchEnd);
+      window.removeEventListener('touchcancel', onTouchEnd);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('orientationchange', onOrientationChange);
@@ -472,6 +592,7 @@ export class RelayDirector {
             // clear any stale PC/callout frame and hide the stage ruler immediately instead of freezing it.
             const liveSnap = this.timeline.evaluate(window.scrollY);
             if (liveSnap.isPastEnd || window.scrollY > liveSnap.maxY - this.h * 0.25) {
+              this.page.release();
               this.damping.syncImmediate(window.scrollY, true);
               this.ctx.clearRect(0, 0, this.w, this.h);
               const hud = this.getHudBindings?.();
@@ -507,6 +628,7 @@ export class RelayDirector {
       attributeFilter: ['data-mode', 'data-theme', 'data-lang'],
     });
 
+    this.page.release();
     this.damping.syncImmediate(window.scrollY, false);
     this.syncTopNavActiveSection();
     this.renderCurrentFrame(0.016, false, true);
@@ -641,18 +763,56 @@ export class RelayDirector {
     }
     entries.sort((a, b) => a.top - b.top);
     this.navSectionTops = entries;
+    this.navHeaderHeight =
+      document.querySelector('header.minimal-topnav')?.getBoundingClientRect().height ?? 0;
   }
 
   private syncTopNavActiveSection(): void {
     if (this.getSiteState().mode !== 'order' || this.navSectionTops.length === 0) return;
     const vh = window.innerHeight || this.h || 1;
+    const y = this.page.y;
     const activeId = resolveTopNavActiveSectionId(
-      window.scrollY,
+      y,
       vh,
-      this.timeline.evaluate(window.scrollY),
+      this.timeline.evaluate(y),
       this.navSectionTops,
     );
     notifyActiveNavSection(activeId);
+  }
+
+  private getStage(): StageGeometry {
+    const { beats, exitY } = this.timeline.getStageGeometry();
+    return { beats, exitY: exitY === null ? null : exitY - this.navHeaderHeight };
+  }
+
+  /** Keeps the real scroll position (and so the pinned layout and scrollbar) with the story. */
+  private writePageScroll(): void {
+    this.page.write(this.damping.smoothScrollY, performance.now());
+    this.syncTopNavActiveSection();
+  }
+
+  private followPage(): void {
+    if (!this.damping.ownsPage) this.damping.setTargetScrollY(this.page.y);
+  }
+
+  /** Stops a swipe that can no longer be cancelled; scrollTo() keeps working. */
+  private lockScroll(): void {
+    const { style, clientWidth } = document.documentElement;
+    if (this.scrollLockTimer === 0) {
+      if (window.innerWidth > clientWidth) style.scrollbarGutter = 'stable';
+      style.overflowY = 'hidden';
+    }
+    window.clearTimeout(this.scrollLockTimer);
+    this.scrollLockTimer = window.setTimeout(() => this.unlockScroll(), SCROLL_LOCK_MS);
+  }
+
+  private unlockScroll(): void {
+    if (this.scrollLockTimer === 0) return;
+    window.clearTimeout(this.scrollLockTimer);
+    this.scrollLockTimer = 0;
+    const { style } = document.documentElement;
+    style.removeProperty('overflow-y');
+    style.removeProperty('scrollbar-gutter');
   }
 
   private createLifecycleContext(): SceneLifecycleContext {
@@ -694,9 +854,12 @@ export class RelayDirector {
       return;
     }
 
-    this.damping.setTargetScrollY(window.scrollY);
+    if (!this.damping.ownsPage) {
+      this.page.settle(performance.now(), this.damping.coarsePointer ? 3 : 0);
+      this.followPage();
+    }
 
-    const scrollSettled = Math.abs(this.damping.targetScrollY - this.damping.smoothScrollY) < 0.5;
+    const scrollSettled = this.damping.isSettled();
     const pointerSettled =
       Math.abs(this.damping.targetPx - this.damping.px) +
         Math.abs(this.damping.targetPy - this.damping.py) <
@@ -718,10 +881,13 @@ export class RelayDirector {
       this.lastIdleDrawNow = now;
     }
 
+    if (now - this.lastNow > FRAME_STALL_MS) this.lastStallAt = performance.now();
     const rawDt = (now - this.lastNow) / 1000;
     this.lastNow = now;
 
+    const wasOwner = this.damping.ownsPage;
     const { dt, suppressTransients } = this.damping.step(rawDt);
+    if (wasOwner) this.writePageScroll();
 
     // Strictly monotonic idle clock (decoupled from scroll jumps)
     this.idleTime += dt;
@@ -746,7 +912,7 @@ export class RelayDirector {
     }
 
     const keepRunning = this.renderCurrentFrame(dt, suppressTransients, false, snap);
-    if (!keepRunning) {
+    if (!keepRunning && !this.damping.ownsPage && !this.page.isHolding) {
       this.isRunning = false;
       return;
     }

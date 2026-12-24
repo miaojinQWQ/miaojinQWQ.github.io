@@ -164,6 +164,17 @@ npm run new:project -- my-new-project
      </div>
    </section>
    ```
+
+4. **设置吸附画面**：在场景插件里加 `pacing`，页面轨道高度用 `trackHeight('<id>')` 自动算出，不必手写。
+   - `knots`：`[滚动像素, 动画进度]` 列表，从 `[0, 0]` 到 `[总像素, 1]`。
+     画面变化剧烈的进度段多给像素，几乎不动的段少给，过渡才不会忽快忽慢。
+   - `beats`：每个 `beat` 是一个吸附点，一次滑动最多前进一个；相邻两个建议相隔 300–660px。
+   - `beats[].enter`：从上一个画面过来时怎么播。`sec` 是秒数（建议 1–1.7），`feel` 是速度曲线：
+     - `settle`：起步快、收尾长，适合展开、文字浮现；
+     - `dive`：先蓄势、中段快，适合镜头推进；
+     - `steady`：匀速推进、末尾轻落，适合一步步发生的过程。
+   - 三种曲线的参数、触发距离等在 `src/engine/core/scroll-feel.ts` 顶部；触控板惯性的识别在 `src/engine/core/wheel-intent.ts`。
+
 `ResizeObserver` 会自动重新测量并计算所有相邻幕的交接权重；修改后执行 `npm run test` 验证时间轴单调性与无硬编码颜色守卫。
 
 ---

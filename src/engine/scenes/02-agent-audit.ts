@@ -218,6 +218,23 @@ export const agentAuditScene: RelayScenePlugin = {
   rulerHandoff: (scene) => scene.preEntryProgress >= 0.50,
   preEntryFraction: 0.16,
   defaultJumpProgress: 0.42,
+  pacing: {
+    // Spaced by how much the picture changes: busy moments get more distance, still ones less
+    knots: [
+      [0, 0], [44, 0.058], [124, 0.096], [204, 0.144], [284, 0.212], [384, 0.254],
+      [484, 0.308], [584, 0.364], [684, 0.42], [794, 0.485], [904, 0.545], [1014, 0.598],
+      [1124, 0.667], [1206, 0.739], [1289, 0.818], [1372, 0.866], [1454, 0.944], [1536, 0.967],
+      [1619, 0.992], [1640, 1],
+    ],
+    beats: [
+      // Debate settled: spec frozen, guard passed, nothing wrong yet
+      { from: 272, to: 296, enter: { sec: 1.7, feel: 'steady' } },
+      // Audit intercepts the bad result
+      { from: 672, to: 696, enter: { sec: 1.2, feel: 'steady' } },
+      // Every gate verified, just before the text leaves at 0.68
+      { from: 1112, to: 1136, enter: { sec: 1.4, feel: 'steady' } },
+    ],
+  },
 
   dispose(): void {
     lastTelemetryKey = '';
