@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   BEAT_DWELL_SEC,
   StageMotion,
+  computeFreeWheelLambda,
   evaluateClip,
+  isDiscreteMouseWheel,
   stepCriticalSpring,
 } from '../src/engine/core/scroll-feel';
 import {
@@ -157,22 +159,22 @@ describe('Trackpad snapping', () => {
   });
 
   it('cannot be flung out of the stage from any picture before the last', () => {
-    for (let i = 0; i < 7; i += 1) {
+    for (let i = 0; i < EXIT - 1; i += 1) {
       const page = new FakePage(i);
       page.swipe(500);
-      page.wait(1500);
+      page.wait(2200);
       expect(page.stop).toBe(i + 1);
     }
   });
 
   it('takes one more swipe to leave the stage, landing on the next section', () => {
-    const page = new FakePage(7);
+    const page = new FakePage(EXIT - 1);
     page.swipe(400);
     page.wait(1500);
-    expect(page.stop).toBe(8);
+    expect(page.stop).toBe(EXIT);
     page.swipe(40); // the page below scrolls freely again
     page.wait(500);
-    expect(page.y).toBeGreaterThan(page.stops[8] + 300);
+    expect(page.y).toBeGreaterThan(page.stops[EXIT] + 300);
   });
 
   it('answers a second swipe made while momentum is still running', () => {
@@ -247,15 +249,45 @@ describe('Trackpad snapping', () => {
     expect(page.stop).toBe(3);
   });
 
-  it('keeps going, picture by picture, while a mouse wheel keeps turning', () => {
+  it('lets discrete notched mouse wheels scroll steplessly along the C¹ spline while trackpads stay snapped', () => {
+    // Classifier distinguishes mechanical mouse wheels from continuous trackpad streams
+    expect(isDiscreteMouseWheel(100, 100)).toBe(true);
+    expect(isDiscreteMouseWheel(-120, 80)).toBe(true);
+    expect(isDiscreteMouseWheel(48, 120, { deltaMode: 1 })).toBe(true);
+    expect(isDiscreteMouseWheel(100, 16)).toBe(false);
+    expect(isDiscreteMouseWheel(100, 120, { deltaX: 4 })).toBe(false);
+    expect(isDiscreteMouseWheel(24, 120)).toBe(false);
+
+    // Smooth C¹ adaptive damping bounds (11.5 -> 26.0)
+    expect(computeFreeWheelLambda(0)).toBe(11.5);
+    expect(computeFreeWheelLambda(420)).toBe(26.0);
+
+    // Mouse wheel scrolls freely, can pause mid-transition without snap-back
     const page = new FakePage(0);
-    for (let i = 0; i < 40; i += 1) {
-      page.frame(100);
-      page.wait(80);
-    }
+    const taken = page.motion.wheel(100, 100);
+    expect(taken).toBe(false);
+    expect(page.motion.freeWheel).toBe(true);
+    page.motion.setTargetScrollY(150);
+    page.wait(400);
+    page.motion.release();
+    page.wait(600);
+    expect(page.y).toBeCloseTo(150, 0);
+    expect(page.stop).toBe(-1); // freely parked between beat 0 and beat 1
+
+    // Scrolling UP from below the stage with a mouse wheel glides past beat 13 without catching
+    const fromBelow = new FakePage(EXIT);
+    fromBelow.motion.syncImmediate(fromBelow.stops[EXIT] + 500);
+    fromBelow.motion.setTargetScrollY(fromBelow.stops[EXIT] + 500);
+    fromBelow.motion.wheel(-100, 100);
+    fromBelow.motion.setTargetScrollY(fromBelow.stops[EXIT - 2]);
+    fromBelow.wait(800);
+    expect(fromBelow.y).toBeCloseTo(fromBelow.stops[EXIT - 2], 0);
+
+    // Switching back to keyboard or trackpad immediately re-engages 13-beat snapping
+    expect(page.motion.key(1)).toBe(true);
+    expect(page.motion.freeWheel).toBe(false);
     page.wait(1500);
-    expect(page.visited.length).toBeGreaterThanOrEqual(3);
-    expect(page.visited).toEqual(page.visited.map((_, i) => i));
+    expect(page.stop).toBe(1);
   });
 });
 

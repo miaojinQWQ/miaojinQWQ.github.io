@@ -341,10 +341,14 @@ export class RelayDirector {
           this.isRunning &&
           (now - this.lastNow > FRAME_STALL_MS || this.lastStallAt > this.lastWheelAt);
         this.lastWheelAt = now;
-        taken = this.damping.wheel(e.deltaY * unit, e.timeStamp, stalled);
+        taken = this.damping.wheel(e.deltaY * unit, e.timeStamp, stalled, {
+          deltaMode: e.deltaMode,
+          deltaX: e.deltaX,
+        });
       }
       if (!taken) {
         this.unlockScroll();
+        if (this.damping.freeWheel) this.page.release();
         return;
       }
       // Browsers decide on a swipe's very first event, sideways wobble included. If that one
@@ -377,6 +381,11 @@ export class RelayDirector {
       cancelScrollEndTimer();
       this.isTouching = true;
       this.isTouchScroll = true;
+      this.damping.freeWheel = false;
+      if (e.target instanceof Element && e.target.closest('a, button, input, textarea, select')) {
+        touchCaptured = false;
+        return;
+      }
       if (e.touches.length > 1) {
         if (touchCaptured) this.damping.endDrag(0);
         touchCaptured = false;

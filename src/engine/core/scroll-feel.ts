@@ -4,6 +4,48 @@ import { STREAM_GAP_MS, WheelIntent } from './wheel-intent';
 export const MAX_DELTA_TIME_SEC = 0.05;
 export const POINTER_LAMBDA = 7.2;
 
+/** Crisp-Cream continuous C¹ desktop damping (11.5 -> 26.0) for stepless mouse-wheel scrolling */
+export const DESKTOP_FREE_LAMBDA_MIN = 11.5;
+export const DESKTOP_FREE_LAMBDA_MAX = 26.0;
+export const ADAPTIVE_DELTA_LOW_PX = 64;
+export const ADAPTIVE_DELTA_HIGH_PX = 420;
+
+export interface WheelInputMeta {
+  deltaMode?: number;
+  deltaX?: number;
+}
+
+/** Smooth C¹ desktop adaptive damping (11.5 -> 26.0) used in stepless mouse-wheel mode. */
+export function computeFreeWheelLambda(deltaPx: number): number {
+  const u = clamp(
+    (Math.abs(deltaPx) - ADAPTIVE_DELTA_LOW_PX) /
+      (ADAPTIVE_DELTA_HIGH_PX - ADAPTIVE_DELTA_LOW_PX),
+    0,
+    1,
+  );
+  const s = u * u * (3 - 2 * u);
+  return DESKTOP_FREE_LAMBDA_MIN + (DESKTOP_FREE_LAMBDA_MAX - DESKTOP_FREE_LAMBDA_MIN) * s;
+}
+
+/**
+ * Distinguishes discrete notched desktop mouse wheels from continuous trackpad streams:
+ * - Non-pixel deltaMode (LINE / PAGE) is always a mouse wheel.
+ * - Pure-vertical pixel ticks (>= 80px, standard mechanical step multiples: 100 / 120 / 125)
+ *   separated by >= 42ms (trackpad streams fire every 8-32ms with continuous magnitudes).
+ */
+export function isDiscreteMouseWheel(
+  deltaY: number,
+  gapMs: number,
+  meta?: WheelInputMeta,
+): boolean {
+  const mode = meta?.deltaMode ?? 0;
+  if (mode !== 0) return true;
+  if (Math.abs(meta?.deltaX ?? 0) > 0.5) return false;
+  const absY = Math.abs(deltaY);
+  if (absY < 80 || gapMs < 42) return false;
+  return absY % 100 === 0 || absY % 120 === 0 || absY % 125 === 0;
+}
+
 /**
  * Critically damped spring stiffness (rad/s) for ordinary scrolling and finger drags: the
  * picture trails the hand by `2 / omega` seconds (~55ms with a mouse, ~36ms on touch).
@@ -21,10 +63,17 @@ export const FLICK_SPEED = 250;
 const NUDGE_RELEASE_SEC = 0.14;
 /** A picture stays at least this long before a hand that never let go moves on to the next */
 export const BEAT_DWELL_SEC = 0.3;
-/** From this point on, a second push during a passage is remembered and played next */
-const QUEUE_FROM = 0.35;
-/** With another push waiting, the rest of the passage plays this much faster */
-const HURRY_RATE = 1.7;
+/** From this point on, deliberate follow-up pushes are queued and played cleanly in sequence */
+const QUEUE_FROM = 0.2;
+/** Maximum queued extra beats when swiping or tapping keys rapidly */
+const MAX_QUEUED_STEPS = 4;
+/** Tiered fast-through speed multiplier by queued depth (0 = 1.0x full unhurried original speed) */
+function getHurryRate(queuedDepth: number): number {
+  if (queuedDepth >= 3) return 2.9;
+  if (queuedDepth === 2) return 2.3;
+  if (queuedDepth === 1) return 1.7;
+  return 1;
+}
 /** Pictures seen before come back a little quicker */
 const REWIND_RATIO = 0.8;
 /** Leaving the stage for the page below */
@@ -149,12 +198,14 @@ export class StageMotion {
   public navBoost = false;
   /** Scrollbar drags, Home/End, find-in-page: the user asked for a position, not a passage */
   public directJump = false;
+  /** Latest wheel input was a discrete notched desktop mouse wheel -> stepless scrolling + C¹ pacing */
+  public freeWheel = false;
   public suppressTransientFrames = 0;
 
   private readonly getStage: () => StageGeometry;
   private readonly intent = new WheelIntent();
   private clip: Clip | null = null;
-  private queued = 0;
+  private queuedSteps = 0;
   /** The story has been in the page below and not yet come to rest on a picture again */
   private isBelowStage = false;
   private dwellSec = BEAT_DWELL_SEC;
@@ -187,6 +238,7 @@ export class StageMotion {
 
   public syncImmediate(scrollY: number, clearTransients = false): void {
     this.cancel();
+    this.freeWheel = false;
     this.targetScrollY = scrollY;
     this.smoothScrollY = scrollY;
     this.scrollVelocity = 0;
@@ -201,7 +253,7 @@ export class StageMotion {
     this.clip = null;
     this.nudge = null;
     this.drag = null;
-    this.queued = 0;
+    this.queuedSteps = 0;
   }
 
   public isSettled(): boolean {
@@ -215,7 +267,28 @@ export class StageMotion {
     return this.wheelCaptured && t - this.intent.lastT <= STREAM_GAP_MS;
   }
 
-  public wheel(delta: number, t: number, stalled = false): boolean {
+  private queueStep(dir: number): void {
+    this.queuedSteps = clamp(this.queuedSteps + dir, -MAX_QUEUED_STEPS, MAX_QUEUED_STEPS);
+  }
+
+  public wheel(
+    delta: number,
+    t: number,
+    stalled = false,
+    meta?: WheelInputMeta,
+  ): boolean {
+    if (this.navBoost) return false;
+    const gap = t - this.intent.lastT;
+    // Plan B+: discrete mechanical mouse wheels scroll freely along the shared C¹ pacing spline
+    if (!stalled && isDiscreteMouseWheel(delta, gap, meta)) {
+      this.intent.lastT = t;
+      this.cancel();
+      this.wheelCaptured = false;
+      this.freeWheel = true;
+      return false;
+    }
+
+    this.freeWheel = false;
     const phase = this.intent.feed(delta, t, stalled);
     const dir = Math.sign(delta);
     if (phase === 'start') {
@@ -226,7 +299,9 @@ export class StageMotion {
     if (this.clip) {
       const heading = Math.sign(this.clip.to - this.clip.from);
       if (phase === 'start' && dir !== heading) this.moveBy(dir);
-      else if (phase === 'start' && this.clip.t / this.clip.duration >= QUEUE_FROM) this.queued = dir;
+      else if (phase === 'start' && this.clip.t / this.clip.duration >= QUEUE_FROM) {
+        this.queueStep(dir);
+      }
       return true;
     }
 
@@ -248,19 +323,21 @@ export class StageMotion {
     return true;
   }
 
-  /** One key press, one picture. */
+  /** One key press, one picture (re-engages 13-beat cinema snapping). */
   public key(dir: number, isRepeat = false): boolean {
+    this.freeWheel = false;
     if (!this.canMove(dir)) return false;
     const busy = this.clip !== null || this.dwellSec < BEAT_DWELL_SEC;
     if (!busy || (!isRepeat && !this.isHeading(dir))) this.moveBy(dir);
     else if (!isRepeat && this.clip && this.clip.t / this.clip.duration >= QUEUE_FROM) {
-      this.queued = dir;
+      this.queueStep(dir);
     }
     return true;
   }
 
   /** `dir` is where the content is being pulled: +1 = finger moving up. */
   public beginDrag(dir: number): boolean {
+    this.freeWheel = false;
     if (!this.canMove(dir)) return false;
     const y = this.smoothScrollY;
     const stops = this.getStops();
@@ -303,7 +380,7 @@ export class StageMotion {
     const stops = this.getStops();
     const y = this.targetScrollY;
     const { beats, exitY } = this.getStage();
-    if (this.ownsPage || this.navBoost || stops.length === 0) return;
+    if (this.ownsPage || this.navBoost || this.freeWheel || stops.length === 0) return;
     if (y >= stops[stops.length - 1] - 1) return;
     const lastRest = beats[beats.length - 1].rest;
     const cameFromBelow = this.isHeldAtLastBeat();
@@ -329,11 +406,20 @@ export class StageMotion {
       const goal = this.isHeldAtLastBeat()
         ? Math.max(this.targetScrollY, this.lastBeatRest())
         : this.targetScrollY;
-      const omega = this.coarsePointer || this.navBoost ? COARSE_FOLLOW_OMEGA : FOLLOW_OMEGA;
-      const next = stepCriticalSpring(this.smoothScrollY, this.scrollVelocity, goal, omega, dt);
-      const arrived = Math.abs(next.y - goal) < 0.05 && Math.abs(next.v) < 1;
-      this.smoothScrollY = arrived ? goal : next.y;
-      this.scrollVelocity = arrived ? 0 : next.v;
+      if (this.freeWheel && !this.navBoost && !this.ownsPage) {
+        const prevY = this.smoothScrollY;
+        const lambda = computeFreeWheelLambda(goal - this.smoothScrollY);
+        const nextY = stepExponentialDamping(this.smoothScrollY, goal, lambda, dt);
+        const arrived = Math.abs(nextY - goal) < 0.05;
+        this.smoothScrollY = arrived ? goal : nextY;
+        this.scrollVelocity = arrived ? 0 : (this.smoothScrollY - prevY) / dt;
+      } else {
+        const omega = this.coarsePointer || this.navBoost ? COARSE_FOLLOW_OMEGA : FOLLOW_OMEGA;
+        const next = stepCriticalSpring(this.smoothScrollY, this.scrollVelocity, goal, omega, dt);
+        const arrived = Math.abs(next.y - goal) < 0.05 && Math.abs(next.v) < 1;
+        this.smoothScrollY = arrived ? goal : next.y;
+        this.scrollVelocity = arrived ? 0 : next.v;
+      }
     }
 
     this.px = stepExponentialDamping(this.px, this.targetPx, POINTER_LAMBDA, dt);
@@ -391,6 +477,7 @@ export class StageMotion {
       this.isBelowStage &&
       !this.directJump &&
       !this.navBoost &&
+      !this.freeWheel &&
       !this.ownsPage &&
       this.getStage().beats.length > 0 &&
       this.smoothScrollY >= this.lastBeatRest() - 1 &&
@@ -458,7 +545,7 @@ export class StageMotion {
   }
 
   private stepClip(clip: Clip, dt: number): void {
-    const rate = this.queued !== 0 ? HURRY_RATE : 1;
+    const rate = getHurryRate(Math.abs(this.queuedSteps));
     clip.rate = stepExponentialDamping(clip.rate, rate, 12, dt);
     clip.t += dt * clip.rate;
     if (clip.t < clip.duration) {
@@ -467,12 +554,21 @@ export class StageMotion {
       this.scrollVelocity = (((clip.to - clip.from) * ds) / clip.duration) * clip.rate;
       return;
     }
-    const next = this.queued;
+    const pending = this.queuedSteps;
+    const carrySpeed = this.scrollVelocity;
     this.cancel();
     this.smoothScrollY = clip.to;
-    this.scrollVelocity = 0;
     this.dwellSec = 0;
     this.isBelowStage = false;
-    if (next !== 0 && this.canMove(next)) this.moveBy(next);
+    if (pending !== 0) {
+      const nextDir = Math.sign(pending);
+      const remaining = pending - nextDir;
+      if (this.canMove(nextDir)) {
+        this.moveBy(nextDir, carrySpeed);
+        this.queuedSteps = remaining;
+        return;
+      }
+    }
+    this.scrollVelocity = 0;
   }
 }
