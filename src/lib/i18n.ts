@@ -261,7 +261,7 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
     },
     commandPalette: {
       title: '全局命令面板',
-      placeholder: '输入指令：切换形态、纯黑/米白、中英文或跳转章节…',
+      placeholder: '输入指令：切换形态、纯黑/冷白、中英文或跳转章节…',
       placeholderOrderOnly: '输入指令：切换深色/浅色、中英文或跳转章节…',
       closeAria: '关闭命令面板',
       emptyText: '未找到匹配的指令',
@@ -276,8 +276,8 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
         toggleMode: '相变切换（ORDER ⇄ AETHER）',
         toOrder: 'ORDER · 极简学术画廊',
         toAether: 'AETHER · 电影感精神空间',
-        themeLight: '画廊米白（#FAF9F5）',
-        themeDark: '极简纯黑（#000000）',
+        themeLight: '实验室冷白（#FFFFFF）',
+        themeDark: '冷峻纯黑（#000000）',
         themeSystem: '跟随系统色板',
         langZh: '简体中文（ZH）',
         langEn: 'English (EN)',
@@ -324,10 +324,10 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
           anode: 'Anode & Current Collector',
           base: 'Spacer & Wave Spring',
         },
-        act2Eyebrow: '01 / COIN CELL ARCHITECTURE',
+        act2Eyebrow: '01 — Coin Cell Architecture',
         act2Title: '从扣式电池装配到微观表征',
         act2Desc: '湿法 / 干法电极制备 · 手套箱扣式电池组装 · 电化学测试',
-        act4Eyebrow: '01 / ELECTROCHEMISTRY & FIRST-PRINCIPLES DFT',
+        act4Eyebrow: '01 — Electrochemistry & DFT',
         act4Title: '电化学储能与第一性原理计算',
         act4SchematicTag: 'COMPUTATIONAL SCHEMATIC · E(z) & SCF CONVERGENCE',
         capabilityMatrix: [
@@ -364,7 +364,7 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
         ],
       },
       agentStage: {
-        eyebrow: '02 / AI AGENT WORKFLOWS & HPC QA',
+        eyebrow: '02 — AI Agent Workflows & HPC QA',
         local: 'ADVERSARIAL DEBATE TRIAD',
         audit: '5-GATE PERIODIC PHYSICS AUDIT',
         hpc: 'COMPUTE CORE · HPC / SLURM EXECUTION',
@@ -405,7 +405,7 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
         ],
       },
       hardwareStage: {
-        eyebrow: '03 / HARDWARE & ELECTRONICS',
+        eyebrow: '03 — Hardware & Electronics',
         scrollCaption: '继续向下滚动，完成主机系统装配与加电自检',
         postReadyTag: 'POST · BIOS READY',
         captions: [
@@ -428,12 +428,12 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
           bios: 'UEFI 调优 · 远程唤醒',
         },
       },
-      indexEyebrow: '04 / SELECTED WORKS',
+      indexEyebrow: '04 — Selected Works',
       indexTitle: '代表工作与工程索引',
       indexSubtitle: '跨越第一性原理计算、自动化科研工程与底层硬件实践的代表性沉淀。',
       indexHoverHint: '点击任意条目展开完整项目说明',
       about: {
-        eyebrow: 'PROFILE & CAPABILITIES · 履历与能力',
+        eyebrow: 'Profile — 履历与能力',
         sectionTitle: '履历背景与能力专长',
         pullQuote: '用工程自动化放大科研精度，用底层原理理解软硬件系统。',
         paragraphs: [
@@ -525,7 +525,7 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
         collapseHint: '收起',
       },
       connect: {
-        eyebrow: '05 / CONNECT & COLLABORATION',
+        eyebrow: '05 — Connect & Collaboration',
         title: '开放交流，欢迎联系。',
         desc: '欢迎围绕电化学与第一性原理计算、AI 科研自动化流水线，以及桌面硬件与底层网络工程展开探讨或协作。',
         copyEmail: '复制邮箱',
@@ -537,7 +537,7 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
       },
     },
     notes: {
-      eyebrow: 'NOTES · TECHNICAL & RESEARCH LOG',
+      eyebrow: 'Notes — Technical & Research Log',
       title: '技术笔记与排坑记录',
       subtitle: '源自本地 Obsidian 的第一性原理计算、AI Agent 工程与底层硬件长文沉淀。',
       filterAll: '全部',
@@ -631,8 +631,8 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
         toggleMode: 'Phase Shift (ORDER ⇄ AETHER)',
         toOrder: 'ORDER · Minimalist Academic Gallery',
         toAether: 'AETHER · Cinematic Spirit Space',
-        themeLight: 'Gallery Ivory (#FAF9F5)',
-        themeDark: 'Space Black (#000000)',
+        themeLight: 'Cleanroom White (#FFFFFF)',
+        themeDark: 'Cryo Black (#000000)',
         themeSystem: 'Follow System Scheme',
         langZh: '简体中文 (ZH)',
         langEn: 'English (EN)',
@@ -679,10 +679,10 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
           anode: 'Metal Foil Collector',
           base: 'Spacer & Wave Spring',
         },
-        act2Eyebrow: '01 / COIN CELL ARCHITECTURE',
+        act2Eyebrow: '01 — Coin Cell Architecture',
         act2Title: 'From Coin-Cell Assembly to Microscale Characterization',
         act2Desc: 'Wet & dry electrode fabrication · Glovebox coin-cell assembly · Electrochemical testing',
-        act4Eyebrow: '01 / ELECTROCHEMISTRY & FIRST-PRINCIPLES DFT',
+        act4Eyebrow: '01 — Electrochemistry & DFT',
         act4Title: 'Electrochemistry & First-Principles DFT',
         act4SchematicTag: 'COMPUTATIONAL SCHEMATIC · E(z) & SCF CONVERGENCE',
         capabilityMatrix: [
@@ -719,7 +719,7 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
         ],
       },
       agentStage: {
-        eyebrow: '02 / AI AGENT WORKFLOWS & HPC QA',
+        eyebrow: '02 — AI Agent Workflows & HPC QA',
         local: 'ADVERSARIAL DEBATE TRIAD',
         audit: '5-GATE PERIODIC PHYSICS AUDIT',
         hpc: 'COMPUTE CORE · HPC / SLURM EXECUTION',
@@ -760,7 +760,7 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
         ],
       },
       hardwareStage: {
-        eyebrow: '03 / HARDWARE & ELECTRONICS',
+        eyebrow: '03 — Hardware & Electronics',
         scrollCaption: 'Keep scrolling to assemble the system and boot to POST',
         postReadyTag: 'POST · BIOS READY',
         captions: [
@@ -783,12 +783,12 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
           bios: 'UEFI Tuning · Wake-on-LAN',
         },
       },
-      indexEyebrow: '04 / SELECTED WORK',
+      indexEyebrow: '04 — Selected Work',
       indexTitle: 'Selected Work',
       indexSubtitle: 'Representative work spanning first-principles computation, automated research engineering, and hands-on hardware craft.',
       indexHoverHint: 'Select an entry to expand',
       about: {
-        eyebrow: 'BACKGROUND & EXPERTISE',
+        eyebrow: 'Profile — Background & Expertise',
         sectionTitle: 'Background & Expertise',
         pullQuote: 'I build automation that makes research more rigorous—and reason about hardware and software from first principles.',
         paragraphs: [
@@ -880,7 +880,7 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
         collapseHint: 'Collapse',
       },
       connect: {
-        eyebrow: '05 / CONNECT & COLLABORATION',
+        eyebrow: '05 — Connect & Collaboration',
         title: 'Open to conversations and collaboration.',
         desc: 'Happy to talk computational electrochemistry, AI-driven research automation, or PC hardware and networking.',
         copyEmail: 'Copy email',
@@ -892,7 +892,7 @@ export const DICTIONARY: Record<SiteLang, Dictionary> = {
       },
     },
     notes: {
-      eyebrow: 'NOTES · TECHNICAL & RESEARCH LOG',
+      eyebrow: 'Notes — Technical & Research Log',
       title: 'Engineering & Research Notes',
       subtitle: 'Obsidian-authored notes on first-principles DFT, multi-agent HPC engineering, and hardware troubleshooting.',
       filterAll: 'All',

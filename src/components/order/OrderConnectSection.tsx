@@ -41,16 +41,13 @@ export default function OrderConnectSection({ persona, contacts }: OrderConnectS
       <div className="w-full" style={{ borderTop: '1px solid var(--hairline)' }} />
 
       <div className="container-content px-6 pt-28 pb-16 sm:px-10 sm:pt-36 sm:pb-24">
-        <p
-          className="font-mono type-mono-micro tracking-[0.16em] uppercase"
-          style={{ color: 'var(--accent)' }}
-        >
+        <p className="section-eyebrow">
           {t.eyebrow}
         </p>
 
         <h2
           id="order-connect-heading"
-          className="mt-5 max-w-4xl text-[clamp(2.25rem,1.75rem+1.8vw,4.5rem)] font-semibold leading-[1.08] tracking-[-0.036em] text-balance"
+          className="font-display mt-5 max-w-4xl text-[clamp(2.25rem,1.75rem+1.8vw,4.5rem)] leading-[1.1] text-balance"
           style={{ color: 'var(--text-primary)' }}
         >
           {t.title}

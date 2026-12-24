@@ -5,6 +5,14 @@ import { prefersReducedMotion } from './view-transition';
 export interface RelayNavigationBridge {
   syncImmediate: (options?: { clearTransients?: boolean }) => void;
   setNavBoost: (active: boolean) => void;
+  resolveSceneJumpY?: (anchorOrSceneId: string, localProgress?: number) => number | null;
+}
+
+export function resolveRelaySceneTargetY(
+  anchorOrSceneId: string,
+  localProgress?: number,
+): number | null {
+  return relayBridge?.resolveSceneJumpY?.(anchorOrSceneId, localProgress) ?? null;
 }
 
 let relayBridge: RelayNavigationBridge | null = null;
@@ -241,7 +249,7 @@ export function navigateToY(rawTargetY: number): void {
           ? 'opacity 255ms cubic-bezier(0.22, 1, 0.36, 1), filter 255ms cubic-bezier(0.22, 1, 0.36, 1)'
           : 'opacity 255ms cubic-bezier(0.22, 1, 0.36, 1)';
         el.style.opacity = '1';
-        if (useBlur) el.style.filter = 'blur(0px)';
+        if (useBlur) el.style.filter = 'none';
       }
 
       endTimer = window.setTimeout(() => {
@@ -254,6 +262,11 @@ export function navigateToY(rawTargetY: number): void {
 export function resolveSectionTargetY(sectionId: string): number | null {
   if (typeof document === 'undefined') return null;
   if (sectionId === 'order-hero' || sectionId === 'aether-opening') return 0;
+
+  const bridgedY = relayBridge?.resolveSceneJumpY?.(sectionId);
+  if (bridgedY !== null && bridgedY !== undefined) {
+    return Math.max(0, bridgedY);
+  }
 
   const el = document.getElementById(sectionId);
   if (!el) return null;

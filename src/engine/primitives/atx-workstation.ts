@@ -1,4 +1,5 @@
 import {
+  CANVAS_MONO_FONT_FAMILY,
   type Camera3D,
   type Vec3,
   clamp,
@@ -41,19 +42,20 @@ export function lerpVec3(a: Vec3, b: Vec3, t: number): Vec3 {
   return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 }
 
+export const WORKSTATION_ASSEMBLED_ZOOM = 1.14;
+
 /**
- * Shared responsive CAD scale solver across Scene 03 and Scene 04 so large
- * 2K/4K viewports display a proportionally larger workstation with zero jump.
+ * Shared responsive CAD scale solver across Scene 03 and Scene 04 with NO hard upper pixel cap
+ * so 2K/4K viewports scale the ATX workstation proportionally (~45-52% larger than before at 2560px).
  */
 export function computeWorkstationCadScale(w: number, h: number): number {
   const isMobile = w < 640;
   const isTablet = w >= 640 && w < 1024;
-  const maxCadScale = w >= 1600 ? lerp(0.96, 1.44, smoothstep(1600, 2560, w)) : 0.94;
-  return clamp(
-    Math.min(w / (isMobile ? 770 : isTablet ? 760 : 880), h / (isMobile ? 740 : 660)),
-    isMobile ? 0.37 : 0.62,
-    maxCadScale,
+  const raw = Math.min(
+    w / (isMobile ? 740 : isTablet ? 740 : 1120),
+    h / (isMobile ? 720 : 695),
   );
+  return Math.max(isMobile ? 0.38 : 0.68, raw);
 }
 
 /**
@@ -647,13 +649,17 @@ export function drawWorkstationPostEffects(
     timeSec: number;
     masterAlpha: number;
     stampAlpha: number;
+    /** Optional scroll-driven phase for Active Hold airflow & POST ripple scrubbing */
+    scrollPhase?: number;
   },
 ): void {
   const { postP, timeSec, masterAlpha, stampAlpha } = opts;
   if (postP <= 0.01) return;
 
+  const sp = opts.scrollPhase ?? 0;
   const dict = getDictionary(lang).order.hardwareStage;
-  const waveCycle = postP < 0.98 ? easeOutCubic(postP) : (timeSec * 0.42) % 1;
+  const waveCycle =
+    postP < 0.98 ? easeOutCubic(postP) : (((timeSec * 0.35 + sp * 1.6) % 1) + 1) % 1;
   const waveAlpha =
     postP < 0.98
       ? smoothstep(0.0, 0.16, postP) * (1 - smoothstep(0.72, 1.0, postP)) * 0.95
@@ -703,7 +709,7 @@ export function drawWorkstationPostEffects(
       const sp3: Vec3 = [128, sy - 24, Z_PCB_SEAT + 114];
       drawCubicBezier3D(ctx, cam, sp0, sp1, sp2, sp3, 24, palette.accentSoft, 1.05, [5, 4]);
 
-      const flowU = (timeSec * 0.42 + si * 0.21) % 1;
+      const flowU = (((timeSec * 0.35 + sp * 2.2 + si * 0.21) % 1) + 1) % 1;
       const head = evalCubicBezier3D(sp0, sp1, sp2, sp3, flowU);
       const hPt = project3D(head, cam);
       if (hPt) {
@@ -723,10 +729,12 @@ export function drawWorkstationPostEffects(
       const monoFontPx = getCanvasMonoFontSize(vw);
       ctx.save();
       ctx.globalAlpha = stampAlpha;
-      ctx.font = `600 ${monoFontPx}px "JetBrains Mono", ui-monospace, monospace`;
+      ctx.shadowBlur = 0;
+      ctx.shadowColor = 'transparent';
+      ctx.font = `500 ${monoFontPx}px ${CANVAS_MONO_FONT_FAMILY}`;
       ctx.textAlign = 'center';
       ctx.fillStyle = palette.accent;
-      ctx.fillText(dict.postReadyTag, datumPt.x, datumPt.y + 24 * cam.scale);
+      ctx.fillText(dict.postReadyTag, Math.round(datumPt.x), Math.round(datumPt.y + 24 * cam.scale));
       ctx.restore();
     }
   }
@@ -797,7 +805,7 @@ export function drawWorkstationCallouts(
   const separateLabels = (items: { d: CalloutDef; x: number; y: number }[]): number[] => {
     items.sort((a, b) => a.y - b.y);
     const ys = items.map((it) => it.y);
-    const minGap = isMobile ? 48 : w >= 1920 ? 84 : 74;
+    const minGap = isMobile ? 50 : w >= 2300 ? 96 : w >= 1920 ? 88 : 78;
     for (let i = 1; i < ys.length; i += 1) {
       if (ys[i] - ys[i - 1] < minGap) ys[i] = ys[i - 1] + minGap;
     }
@@ -884,8 +892,8 @@ export function drawWorkstationCallouts(
       );
     }
   } else {
-    const leftLabelX = Math.max(220, cam.cx - 225 * cam.scale - 82);
-    const rightLabelX = Math.min(w - 220, cam.cx + 225 * cam.scale + 82);
+    const leftLabelX = Math.max(240, cam.cx - 215 * cam.scale - 90);
+    const rightLabelX = Math.min(w - 240, cam.cx + 215 * cam.scale + 90);
 
     leftItems.forEach((it, idx) => {
       drawCalloutLeader(

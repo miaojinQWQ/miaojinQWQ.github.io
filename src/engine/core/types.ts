@@ -38,10 +38,11 @@ export interface ThemePalette extends OrderCanvasPalette {
 /**
  * Scroll-track geometry mode for a `[data-relay-scene]` DOM element:
  * - `viewport`: single-screen opening track (e.g. Hero) spanning `[top, nextTrack.top]`
+ * - `continuous`: zero-gap scrollytelling track inside a shared sticky stage spanning `[top, nextTrack.top]`
  * - `sticky`: tall scrollytelling container spanning `[top, top + height - vh]` with a natural handoff gap to the next track
  * - `exit-handoff`: terminal reading section whose entry into the viewport (`[top - vh, top - vh + settleSpan]`) drives graceful settle
  */
-export type RelayTrackMode = 'viewport' | 'sticky' | 'exit-handoff';
+export type RelayTrackMode = 'viewport' | 'continuous' | 'sticky' | 'exit-handoff';
 
 export interface SceneTrackConfig {
   id: string;
@@ -223,6 +224,7 @@ export interface RelayHudBindings {
   dftHeadline: HTMLElement | null;
   dftAct2: HTMLElement | null;
   dftMatrix: HTMLElement | null;
+  dftSchematic?: HTMLElement | null;
   agentHud: HTMLElement | null;
   agentTelemetry: HTMLElement | null;
   telemetryItems: (HTMLElement | null)[];

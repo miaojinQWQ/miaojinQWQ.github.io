@@ -30,7 +30,7 @@ function GithubGlyph() {
   return (
     <svg
       viewBox="0 0 24 24"
-      className="h-4 w-4 min-[1920px]:h-[18px] min-[1920px]:w-[18px]"
+      className="h-[1.05rem] w-[1.05rem]"
       fill="currentColor"
       aria-hidden="true"
     >
@@ -104,14 +104,14 @@ export default function MinimalTopNav({
         <a
           href="/"
           onClick={handleBrandClick}
-          className="whitespace-nowrap text-[15px] font-medium tracking-[-0.01em] transition-colors hover:text-[var(--accent)] lg:text-[16px] min-[1920px]:text-[17px]"
+          className="whitespace-nowrap text-[0.9375rem] font-medium tracking-[-0.01em] transition-colors hover:text-[var(--accent)] lg:text-[1rem]"
           style={{ color: 'var(--text-primary)' }}
         >
           {brandLabel}
         </a>
 
         {/* Center: Clean Semantic Section Anchor Links (Desktop & Tablet >= 768px) */}
-        <div className="hidden items-center gap-6 md:flex lg:gap-8 min-[1920px]:gap-10">
+        <div className="hidden items-center gap-6 md:flex lg:gap-8">
           {navLinks.map((item) => {
             const isActive = isOrder && !isNotesRoute && activeNavId === item.id;
             return (
@@ -120,7 +120,7 @@ export default function MinimalTopNav({
                 href={`/#${item.id}`}
                 aria-current={isActive ? 'location' : undefined}
                 onClick={(e) => handleSectionLinkClick(e, item.id)}
-                className="whitespace-nowrap text-[14px] tracking-[0.02em] transition-colors hover:text-[var(--text-primary)] xl:text-[14.5px] min-[1920px]:text-[15.5px]"
+                className="whitespace-nowrap text-[0.875rem] tracking-[0.02em] transition-colors hover:text-[var(--text-primary)] xl:text-[0.9375rem]"
                 style={{
                   color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
                 }}
@@ -134,7 +134,7 @@ export default function MinimalTopNav({
             <a
               href="/notes"
               aria-current={isNotesRoute ? 'page' : undefined}
-              className="whitespace-nowrap text-[14px] tracking-[0.02em] transition-colors hover:text-[var(--text-primary)] xl:text-[14.5px] min-[1920px]:text-[15.5px]"
+              className="whitespace-nowrap text-[0.875rem] tracking-[0.02em] transition-colors hover:text-[var(--text-primary)] xl:text-[0.9375rem]"
               style={{
                 color: isNotesRoute ? 'var(--accent)' : 'var(--text-secondary)',
               }}
@@ -145,7 +145,7 @@ export default function MinimalTopNav({
         </div>
 
         {/* Right: Restrained Profile Links + Utilities (+ Mobile Directory Trigger) */}
-        <div className="flex shrink-0 items-center gap-3.5 sm:gap-4 min-[1920px]:gap-5">
+        <div className="flex shrink-0 items-center gap-3.5 sm:gap-4">
           {isOrder && contacts?.github && (
             <a
               href={contacts.github}
@@ -172,9 +172,9 @@ export default function MinimalTopNav({
               }}
             >
               {copied ? (
-                <Check className="h-4 w-4 min-[1920px]:h-[18px] min-[1920px]:w-[18px]" aria-hidden="true" />
+                <Check className="h-[1.05rem] w-[1.05rem]" aria-hidden="true" />
               ) : (
-                <Mail className="h-4 w-4 min-[1920px]:h-[18px] min-[1920px]:w-[18px]" aria-hidden="true" />
+                <Mail className="h-[1.05rem] w-[1.05rem]" aria-hidden="true" />
               )}
             </button>
           )}
@@ -188,9 +188,9 @@ export default function MinimalTopNav({
               style={{ color: 'var(--text-secondary)' }}
             >
               {isDark ? (
-                <Sun className="h-4 w-4 min-[1920px]:h-[18px] min-[1920px]:w-[18px]" aria-hidden="true" />
+                <Sun className="h-[1.05rem] w-[1.05rem]" aria-hidden="true" />
               ) : (
-                <Moon className="h-4 w-4 min-[1920px]:h-[18px] min-[1920px]:w-[18px]" aria-hidden="true" />
+                <Moon className="h-[1.05rem] w-[1.05rem]" aria-hidden="true" />
               )}
             </button>
           )}

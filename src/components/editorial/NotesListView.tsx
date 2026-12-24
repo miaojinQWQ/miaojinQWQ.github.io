@@ -40,14 +40,11 @@ export default function NotesListView({ notes }: NotesListViewProps) {
 
       <header className="mt-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p
-            className="font-mono type-mono-micro tracking-[0.16em] uppercase"
-            style={{ color: 'var(--accent)' }}
-          >
+          <p className="section-eyebrow">
             {t.eyebrow}
           </p>
           <h1
-            className="mt-3 text-[clamp(2.1rem,1.5rem+1.8vw,3.75rem)] font-semibold tracking-[-0.032em]"
+            className="font-display mt-3 text-[clamp(2.1rem,1.5rem+1.8vw,3.75rem)] leading-[1.14]"
             style={{ color: 'var(--text-primary)' }}
           >
             {t.title}
@@ -176,7 +173,7 @@ export default function NotesListView({ notes }: NotesListViewProps) {
                   <div
                     className="transition-transform duration-300 sm:col-span-8"
                     style={{
-                      transform: isHovered ? 'translateX(8px)' : 'translateX(0)',
+                      transform: isHovered ? 'translateX(8px)' : 'none',
                       transitionTimingFunction: 'cubic-bezier(0.23, 1, 0.32, 1)',
                     }}
                   >
@@ -211,7 +208,7 @@ export default function NotesListView({ notes }: NotesListViewProps) {
                       className="h-4 w-4 transition-transform duration-200"
                       style={{
                         color: isHovered ? 'var(--accent)' : 'var(--text-tertiary)',
-                        transform: isHovered ? 'translateX(3px)' : 'translateX(0)',
+                        transform: isHovered ? 'translateX(3px)' : 'none',
                       }}
                       aria-hidden="true"
                     />

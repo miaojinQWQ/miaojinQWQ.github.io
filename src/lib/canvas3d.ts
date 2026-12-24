@@ -37,57 +37,63 @@ export function getOrderCanvasPalette(isDark: boolean): OrderCanvasPalette {
   if (isDark) {
     return {
       bg: '#000000',
-      strokePrimary: 'rgba(245, 245, 247, 0.90)',
-      strokeMid: 'rgba(245, 245, 247, 0.54)',
-      strokeFaint: 'rgba(245, 245, 247, 0.24)',
-      surfaceFill: 'rgba(6, 6, 8, 0.9)',
-      accent: '#38BDF8',
-      accentSoft: 'rgba(56, 189, 248, 0.30)',
-      accentGlow: 'rgba(56, 189, 248, 0.08)',
+      strokePrimary: 'rgba(248, 250, 252, 0.92)',
+      strokeMid: 'rgba(203, 213, 225, 0.58)',
+      strokeFaint: 'rgba(148, 163, 184, 0.28)',
+      surfaceFill: 'rgba(4, 7, 12, 0.90)',
+      accent: '#7CC4FA',
+      accentSoft: 'rgba(124, 196, 250, 0.34)',
+      accentGlow: 'rgba(124, 196, 250, 0.08)',
       danger: '#F97316',
       dangerSoft: 'rgba(249, 115, 22, 0.28)',
-      textPrimary: '#F5F5F7',
-      textMuted: '#B4B4BC',
+      textPrimary: '#F8FAFC',
+      textMuted: '#94A3B8',
       isDark: true,
     };
   }
   return {
-    bg: '#FAF9F5',
-    strokePrimary: 'rgba(17, 17, 17, 0.84)',
-    strokeMid: 'rgba(17, 17, 17, 0.38)',
-    strokeFaint: 'rgba(17, 17, 17, 0.14)',
-    surfaceFill: 'rgba(250, 249, 245, 0.92)',
-    accent: '#0284C7',
-    accentSoft: 'rgba(2, 132, 199, 0.24)',
-    accentGlow: 'rgba(2, 132, 199, 0.07)',
+    bg: '#FFFFFF',
+    strokePrimary: 'rgba(10, 15, 24, 0.86)',
+    strokeMid: 'rgba(51, 65, 85, 0.42)',
+    strokeFaint: 'rgba(100, 116, 139, 0.18)',
+    surfaceFill: 'rgba(255, 255, 255, 0.94)',
+    accent: '#0B6BCB',
+    accentSoft: 'rgba(11, 107, 203, 0.26)',
+    accentGlow: 'rgba(11, 107, 203, 0.06)',
     danger: '#EA580C',
     dangerSoft: 'rgba(234, 88, 12, 0.22)',
-    textPrimary: '#111111',
-    textMuted: '#4A4A50',
+    textPrimary: '#0A0F18',
+    textMuted: '#475569',
     isDark: false,
   };
 }
+
+export const CANVAS_CJK_FONT_FAMILY =
+  '"PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif';
+export const CANVAS_MONO_FONT_FAMILY =
+  '"IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 
 export function hasCjk(text: string): boolean {
   return /[\u3400-\u9fff]/.test(text);
 }
 
 /**
- * Hard-floored Canvas monospace micro-label font size (>= 12px at all viewports).
+ * Hard-floored Canvas monospace micro-label font size (>= 12px mobile, >= 13px desktop, 14-15px on 2K/4K).
  */
 export function getCanvasMonoFontSize(w: number, scaleBias = 0): number {
-  const base = w >= 2240 ? 13.5 : w >= 1920 ? 13 : w >= 1536 ? 12.5 : 12;
-  return Math.max(12, base + scaleBias);
+  const base = w >= 2300 ? 15 : w >= 1920 ? 14 : w >= 640 ? 13 : 12;
+  return Math.max(w < 640 ? 12 : 13, base + scaleBias);
 }
 
 /**
- * Hard-floored Canvas CJK label font size (>= 13px at all viewports).
+ * Hard-floored Canvas CJK label font size (15px baseline, 17-18px on 2K/4K).
+ * Always pair with font-weight 400 (regular) to avoid stroke halation/bleed on pure black.
  */
 export function getCanvasCjkFontSize(w: number): number {
-  if (w >= 2240) return 15;
-  if (w >= 1920) return 14.5;
-  if (w >= 1536) return 13.5;
-  return 13;
+  if (w >= 2300) return 18;
+  if (w >= 1920) return 17;
+  if (w >= 640) return 15;
+  return 14;
 }
 
 export function rotatePoint3D(p: Vec3, yaw: number, pitch: number): Vec3 {
@@ -902,21 +908,24 @@ export function drawCalloutLeader(
   const titleIsCjk = hasCjk(title);
   const titleFontSize = titleIsCjk
     ? getCanvasCjkFontSize(viewportWidth)
-    : Math.max(12, getCanvasMonoFontSize(viewportWidth, 0.5));
+    : Math.max(13, getCanvasMonoFontSize(viewportWidth, 0.5));
+  // CJK MUST use regular weight (400) on pure black Canvas to prevent stroke halation & blurring
   const titleFont = titleIsCjk
-    ? `600 ${titleFontSize}px "Inter", "PingFang SC", "Noto Sans SC", sans-serif`
-    : `600 ${titleFontSize}px "JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace`;
+    ? `400 ${titleFontSize}px ${CANVAS_CJK_FONT_FAMILY}`
+    : `500 ${titleFontSize}px ${CANVAS_MONO_FONT_FAMILY}`;
 
   const subIsCjk = Boolean(subtitle && hasCjk(subtitle));
   const subFontSize = subIsCjk
-    ? Math.max(13, getCanvasCjkFontSize(viewportWidth) - 1)
-    : getCanvasMonoFontSize(viewportWidth);
+    ? Math.max(13, getCanvasCjkFontSize(viewportWidth) - 2)
+    : Math.max(13, getCanvasMonoFontSize(viewportWidth));
   const subFont = subIsCjk
-    ? `400 ${subFontSize}px "Inter", "PingFang SC", "Noto Sans SC", sans-serif`
-    : `400 ${subFontSize}px "JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace`;
+    ? `400 ${subFontSize}px ${CANVAS_CJK_FONT_FAMILY}`
+    : `400 ${subFontSize}px ${CANVAS_MONO_FONT_FAMILY}`;
 
   ctx.save();
   ctx.globalAlpha = clamp(alpha, 0, 1);
+  ctx.shadowBlur = 0;
+  ctx.shadowColor = 'transparent';
 
   // Measure rendered text width so callouts never clip at left/right viewport edges
   ctx.font = titleFont;
@@ -985,17 +994,19 @@ export function drawCalloutLeader(
     textY = labelOffsetMode === 'above' ? labelY - 11 : labelY + 13;
   }
 
-  const lineStep = viewportWidth >= 1920 ? 20 : 18;
+  const lineStep = viewportWidth >= 2300 ? 27 : viewportWidth >= 1920 ? 24 : 21;
+  const rx = Math.round(textX);
+  const ry = Math.round(textY);
   ctx.textAlign = align;
   ctx.textBaseline = 'middle';
   ctx.font = titleFont;
   ctx.fillStyle = highlight ? palette.accent : palette.textPrimary;
-  ctx.fillText(title, textX, textY);
+  ctx.fillText(title, rx, ry);
 
   if (subtitle) {
     ctx.font = subFont;
     ctx.fillStyle = palette.textMuted;
-    ctx.fillText(subtitle, textX, textY + lineStep);
+    ctx.fillText(subtitle, rx, ry + lineStep);
   }
 
   ctx.restore();

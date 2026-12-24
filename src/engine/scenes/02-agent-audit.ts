@@ -1,4 +1,5 @@
 import {
+  CANVAS_MONO_FONT_FAMILY,
   type Camera3D,
   type ProjectedPoint,
   type Vec3,
@@ -16,7 +17,7 @@ import {
   smoothstep,
 } from '../../lib/canvas3d';
 import { getDictionary } from '../../lib/i18n';
-import { setLayerVisual } from '../core/hud-utils';
+import { computeActiveHoldTextEnvelope, setLayerVisual } from '../core/hud-utils';
 import type {
   CpuCoreHandoff,
   HandoffState,
@@ -32,10 +33,8 @@ const GATE_XS: [number, number, number, number, number] = [-82, -46, -10, 26, 62
 const CPU_WORLD_POS: Vec3 = [190, 0, 6];
 const CPU_WORLD_SIZE: Vec3 = [110, 120, 12];
 
-// Normalized scene-local handoff segment weights matching exact choreography proportions
-const PRE_WEIGHT = 0.14 / 0.78;
-const IN_GAP_WEIGHT = 0.16 / 0.78;
-const OUT_GAP_WEIGHT = 0.24 / 0.78;
+// Zero-gap continuous pre-entry weight matched to 0.16 * 2200 / 1500 (~1:1 pixel velocity)
+const PRE_WEIGHT = 0.24;
 
 function drawLockBracket3D(
   ctx: CanvasRenderingContext2D,
@@ -177,16 +176,16 @@ export function computeAgentStageCamera(
 ): Camera3D {
   const isMobile = w < 640;
   const k0 = 820 / 760;
-  const targetFracW = isMobile ? 0.91 : w < 1024 ? 0.82 : 0.72;
-  const targetFracH = isMobile ? 0.40 : 0.52;
-  const scaleByW = (w * targetFracW) / (548 * k0);
-  const scaleByH = (h * targetFracH) / (248 * k0);
-  const maxScale = w >= 1600 ? lerp(1.6, 2.5, smoothstep(1600, 2560, w)) : 1.56;
-  const stageScale = clamp(Math.min(scaleByW, scaleByH), 0.45, maxScale);
+  const targetFracW = isMobile ? 0.90 : w < 1024 ? 0.84 : 0.79;
+  const targetFracH = isMobile ? 0.42 : 0.58;
+  const scaleByW = (w * targetFracW) / (517 * 0.98 * k0);
+  const scaleByH = (h * targetFracH) / (215 * k0);
+  // No upper pixel cap so 2K/4K viewports render the full corridor at ~77%-82% width
+  const stageScale = Math.max(0.45, Math.min(scaleByW, scaleByH));
 
   return {
     cx: w * 0.5,
-    cy: h * (isMobile ? 0.63 : 0.62),
+    cy: h * (isMobile ? 0.63 : 0.625),
     scale: stageScale,
     yaw: -0.20 + px * 0.09,
     pitch: 1.02 + py * 0.06,
@@ -196,12 +195,7 @@ export function computeAgentStageCamera(
 }
 
 function computeLocalCursor(scene: RelayFrameState['scene']): number {
-  return (
-    (scene.preEntryProgress - 1) * PRE_WEIGHT +
-    (scene.incomingProgress - 1) * IN_GAP_WEIGHT +
-    scene.localProgress +
-    scene.outgoingProgress * OUT_GAP_WEIGHT
-  );
+  return (scene.preEntryProgress - 1) * PRE_WEIGHT + scene.localProgress;
 }
 
 let lastTelemetryKey = '';
@@ -219,11 +213,11 @@ export const agentAuditScene: RelayScenePlugin = {
   id: 'agent-audit',
   navAnchor: 'order-agent',
   trackSelector: '[data-relay-scene="agent-audit"]',
-  trackMode: 'sticky',
+  trackMode: 'continuous',
   rulerIndex: 2,
-  rulerHandoff: (scene) => scene.preEntryProgress >= 0.57,
-  preEntryFraction: 0.14 / 1.44,
-  defaultJumpProgress: 0.56,
+  rulerHandoff: (scene) => scene.preEntryProgress >= 0.50,
+  preEntryFraction: 0.16,
+  defaultJumpProgress: 0.42,
 
   dispose(): void {
     lastTelemetryKey = '';
@@ -235,10 +229,11 @@ export const agentAuditScene: RelayScenePlugin = {
     const { w, h, timeSec, px, py, palette, lang, scene, suppressTransients } = frameState;
     const baseCam = computeAgentStageCamera(w, h, px, py);
     const s = computeLocalCursor(scene);
+    const handoffOut = Math.max(scene.outgoingProgress, frameState.nextScene?.preEntryProgress ?? 0);
 
-    const cpuWaveP = smoothstep(0.5641, 0.9231, s);
-    const cpuPulse = smoothstep(0.6154, 0.8974, s);
-    const isOutHandoff = scene.outgoingProgress > 0;
+    const cpuWaveP = smoothstep(0.48, 0.70, s);
+    const cpuPulse = smoothstep(0.52, 0.70, s);
+    const isOutHandoff = handoffOut > 0;
 
     const cpuHandoff: CpuCoreHandoff = {
       cam: baseCam,
@@ -251,8 +246,8 @@ export const agentAuditScene: RelayScenePlugin = {
     // Always publish live Compute Core baton so downstream Scene 03 tracks live parallax & resize
     handoff.cpuCore = cpuHandoff;
 
-    // Completely idle before pre-entry or once Triad/Guard/Gates finish retreating (out > 0.665)
-    if ((scene.preEntryProgress <= 0 && scene.incomingProgress <= 0) || scene.outgoingProgress > 0.665) {
+    // Completely idle before pre-entry or once zero-gap handoff finishes
+    if ((scene.preEntryProgress <= 0 && scene.incomingProgress <= 0) || scene.outgoingProgress >= 0.999) {
       return;
     }
 
@@ -260,23 +255,24 @@ export const agentAuditScene: RelayScenePlugin = {
     const dict = getDictionary(lang).order.agentStage;
     const stageScale = baseCam.scale;
     const monoFontPx = getCanvasMonoFontSize(w);
-    const monoFont = `600 ${monoFontPx}px "JetBrains Mono", ui-monospace, monospace`;
-    const clampCenterX = (rawX: number, label: string, edgePad = 16): number => {
+    const monoFont = `500 ${monoFontPx}px ${CANVAS_MONO_FONT_FAMILY}`;
+    const clampCenterX = (rawX: number, label: string, edgePad = isNarrow ? 16 : 24): number => {
       const halfW = ctx.measureText(label).width * 0.5;
-      return clamp(rawX, edgePad + halfW, Math.max(edgePad + halfW, w - edgePad - halfW));
+      return Math.round(clamp(rawX, edgePad + halfW, Math.max(edgePad + halfW, w - edgePad - halfW)));
     };
+    ctx.shadowBlur = 0;
+    ctx.shadowColor = 'transparent';
 
     handoff.activeAnchor3D = CPU_WORLD_POS;
     handoff.activeScreenAnchor = cpuHandoff.screenAnchor;
 
-    // Unified smooth reveal timing (lasers strictly wait until structural frames reach 45% reveal)
-    const revealRaw = smoothstep(-0.3333, 0.0256, s);
-    const frameReveal = easeOutCubic(clamp(revealRaw / 0.48, 0, 1));
-    const laserIgnite = easeInOutCubic(smoothstep(0.45, 0.72, revealRaw));
+    // Pure text-free morph reveal: corridor emerges smoothly AFTER particles converge
+    const revealRaw = smoothstep(-0.14, 0.06, s);
+    const frameReveal = easeOutCubic(clamp(revealRaw / 0.65, 0, 1));
+    const laserIgnite = easeInOutCubic(smoothstep(0.55, 0.92, revealRaw));
 
-    // Outgoing retreat: Triad, Guard & 5 Gates vanish cleanly across outgoingProgress [0, 0.6125]
-    const relayP = clamp(scene.outgoingProgress * (0.24 / 0.42), 0, 1);
-    const retreatP = easeInOutCubic(clamp(relayP / 0.35, 0, 1));
+    // Outgoing leftward retreat synced seamlessly with Scene 03 preEntryProgress (0.24)
+    const retreatP = easeInOutCubic(smoothstep(0.0, 0.70, handoffOut));
     const retreatAlpha = 1 - retreatP;
     const sceneAlpha = frameReveal * retreatAlpha;
 
@@ -287,11 +283,11 @@ export const agentAuditScene: RelayScenePlugin = {
       camZ: baseCam.camZ + retreatP * 180,
     };
 
-    // --- Relay 01 -> 02: Molecular Vertices Magnetic Bezier Reassembly into Debate Triad ---
-    const morphT = smoothstep(-0.3846, 0.0, s);
+    // --- Relay 01 -> 02: Pure 3.5-4 Tick Molecular Bezier Convergence into Debate Triad ---
+    const morphT = smoothstep(-0.24, -0.03, s);
     const sourceMolPoints = handoff.particles;
-    if (!suppressTransients && s >= -0.3846 && s <= 0.0769 && sourceMolPoints.length > 0) {
-      const trailFade = 1 - smoothstep(-0.0513, 0.0769, s);
+    if (!suppressTransients && s >= -0.24 && s < 0 && sourceMolPoints.length > 0) {
+      const trailFade = 1 - smoothstep(-0.06, 0.0, s);
       const triadScreen = project3D(TRIAD_POS, baseCam);
       if (triadScreen) {
         ctx.save();
@@ -342,11 +338,11 @@ export const agentAuditScene: RelayScenePlugin = {
     }
 
     // Synthetic convergence fallback if jumped directly into incoming handoff
-    if (!suppressTransients && s >= -0.3333 && s <= 0.0256 && sourceMolPoints.length === 0) {
+    if (!suppressTransients && s >= -0.20 && s < 0 && sourceMolPoints.length === 0) {
       const triadScreen = project3D(TRIAD_POS, baseCam);
       if (triadScreen) {
         ctx.save();
-        const fade = 1 - smoothstep(-0.1026, 0.0256, s);
+        const fade = 1 - smoothstep(-0.06, 0.0, s);
         for (let i = 0; i < 24; i += 1) {
           const a = (i / 24) * Math.PI * 2;
           const r = lerp(250, 42, easeOutCubic(morphT)) * stageScale;
@@ -367,8 +363,8 @@ export const agentAuditScene: RelayScenePlugin = {
     }
 
     if (sceneAlpha > 0.008) {
-      // Reversible scroll-driven engineering storyline across s ∈ [-0.0769, 0.8974]
-      const auditP = clamp((s + 0.0769) / 0.9744, 0, 1);
+      // Reversible scroll-driven 5-step audit storyline across [0.02, 0.70] (~10.5-11.5 wheel ticks)
+      const auditP = clamp((s - 0.02) / 0.68, 0, 1);
       const specFreezeP = easeInOutCubic(smoothstep(0.12, 0.26, auditP));
       const guardPassP = smoothstep(0.18, 0.30, auditP);
       const defectEnv =
@@ -423,7 +419,7 @@ export const agentAuditScene: RelayScenePlugin = {
       ];
 
       const orbitR = lerp(60, 49, specFreezeP);
-      const orbitPhase = timeSec * 0.36;
+      const orbitPhase = timeSec * 0.28 + s * 6.2;
       const nodeWorlds: Vec3[] = [];
       const nodeScreens: (ProjectedPoint | null)[] = [];
 
@@ -456,7 +452,7 @@ export const agentAuditScene: RelayScenePlugin = {
           idx === 2 ? [4, 5] : undefined,
         );
 
-        const nodeAngle = orb.baseAngle + Math.sin(orbitPhase + idx * 2.094) * 0.14;
+        const nodeAngle = orb.baseAngle + s * 3.4 + Math.sin(orbitPhase + idx * 2.094) * 0.14;
         const nRel = rotTiltedOrbit(orbitR, nodeAngle, orb.tiltX, orb.tiltY);
         const nWorld: Vec3 = [
           TRIAD_POS[0] + nRel[0],
@@ -505,8 +501,8 @@ export const agentAuditScene: RelayScenePlugin = {
         drawCubicBezier3D(ctx, retreatCam, b, cLow2, cLow1, a, 18, gridStroke, 0.72, [2, 3]);
 
         if (laserIgnite > 0.05) {
-          const uFwd = (timeSec * 0.72 + pi * 0.31) % 1;
-          const uRev = (timeSec * 0.64 + pi * 0.47 + 0.5) % 1;
+          const uFwd = (((s * 2.2 + timeSec * 0.42 + pi * 0.31) % 1) + 1) % 1;
+          const uRev = (((s * 1.9 + timeSec * 0.36 + pi * 0.47 + 0.5) % 1) + 1) % 1;
           const pFwd = project3D(evalCubicBezier3D(a, cHigh1, cHigh2, b, uFwd), retreatCam);
           const pRev = project3D(evalCubicBezier3D(b, cLow2, cLow1, a, uRev), retreatCam);
 
@@ -530,6 +526,9 @@ export const agentAuditScene: RelayScenePlugin = {
       });
 
       const triadPt = project3D(TRIAD_POS, retreatCam);
+      const triadFooterY = triadPt
+        ? Math.round(triadPt.y + (isNarrow ? 64 : 86) * retreatCam.scale)
+        : 0;
       if (triadPt) {
         const baseR = 12 * retreatCam.scale;
         ctx.fillStyle = specFreezeP > 0.3 ? palette.accent : frameStroke;
@@ -579,12 +578,25 @@ export const agentAuditScene: RelayScenePlugin = {
         ctx.save();
         ctx.font = monoFont;
         ctx.textAlign = 'center';
-        ctx.fillStyle = specFreezeP > 0.5 ? palette.accent : palette.textMuted;
-        const triadLbl = specFreezeP > 0.5 ? dict.specFreezeTag : dict.local;
+        ctx.fillStyle = isNarrow
+          ? palette.textMuted
+          : specFreezeP > 0.5
+            ? palette.accent
+            : palette.textMuted;
+        const triadLbl = isNarrow ? 'TRIAD' : specFreezeP > 0.5 ? dict.specFreezeTag : dict.local;
         const clampedTriadX = clampCenterX(triadPt.x, triadLbl);
-        ctx.fillText(triadLbl, clampedTriadX, triadPt.y + 68 * retreatCam.scale);
+        ctx.fillText(triadLbl, clampedTriadX, triadFooterY);
         ctx.restore();
       }
+
+      const placedNodeLabels: {
+        idx: number;
+        text: string;
+        width: number;
+        lx: number;
+        ly: number;
+        align: 'left' | 'center' | 'right';
+      }[] = [];
 
       orbitSpecs.forEach((orb, idx) => {
         const pt = nodeScreens[idx];
@@ -600,17 +612,65 @@ export const agentAuditScene: RelayScenePlugin = {
           palette.surfaceFill,
         );
 
-        const labelText = isNarrow ? dict.triadNodesShort[idx] : dict.triadNodes[idx];
-        ctx.save();
-        ctx.font = monoFont;
-        ctx.textAlign = orb.labelAlign;
-        ctx.fillStyle = idx === 0 && specFreezeP > 0.45 ? palette.accent : palette.textMuted;
-        const rawLx = pt.x + orb.labelOff[0] * retreatCam.scale;
-        const lx = clampCenterX(rawLx, labelText);
-        const ly = pt.y + orb.labelOff[1] * retreatCam.scale;
-        ctx.fillText(labelText, lx, ly);
-        ctx.restore();
+        if (!isNarrow) {
+          const labelText = dict.triadNodes[idx];
+          ctx.font = monoFont;
+          const labelW = ctx.measureText(labelText).width;
+          const rawLx = pt.x + orb.labelOff[0] * retreatCam.scale;
+          const lx = clampCenterX(rawLx, labelText);
+          const dirY = triadPt && pt.y < triadPt.y ? -18 : 18;
+          const rawLy = Math.round(pt.y + dirY * retreatCam.scale);
+          const maxNodeY = triadPt ? triadFooterY - (monoFontPx + 12) : rawLy;
+          placedNodeLabels.push({
+            idx,
+            text: labelText,
+            width: labelW,
+            lx,
+            ly: Math.min(rawLy, maxNodeY),
+            align: orb.labelAlign,
+          });
+        }
       });
+
+      // Vertical de-collision pass so orbiting agent labels never overlap each other or the Triad footer
+      if (!isNarrow && placedNodeLabels.length > 1) {
+        const minGapY = monoFontPx + 6;
+        placedNodeLabels.sort((a, b) => a.ly - b.ly);
+        for (let i = 1; i < placedNodeLabels.length; i += 1) {
+          const prev = placedNodeLabels[i - 1];
+          const curr = placedNodeLabels[i];
+          const horizOverlap =
+            Math.abs(curr.lx - prev.lx) < (curr.width + prev.width) * 0.5 + 10;
+          if (horizOverlap && curr.ly - prev.ly < minGapY) {
+            curr.ly = prev.ly + minGapY;
+          }
+        }
+        if (triadPt) {
+          const ceilingY = triadFooterY - (monoFontPx + 12);
+          for (let i = placedNodeLabels.length - 1; i >= 0; i -= 1) {
+            if (placedNodeLabels[i].ly > ceilingY) {
+              placedNodeLabels[i].ly = ceilingY;
+              for (let j = i - 1; j >= 0; j -= 1) {
+                const lower = placedNodeLabels[j + 1];
+                const upper = placedNodeLabels[j];
+                const horizOverlap =
+                  Math.abs(lower.lx - upper.lx) < (lower.width + upper.width) * 0.5 + 10;
+                if (horizOverlap && lower.ly - upper.ly < minGapY) {
+                  upper.ly = lower.ly - minGapY;
+                }
+              }
+            }
+          }
+        }
+        placedNodeLabels.forEach((lbl) => {
+          ctx.save();
+          ctx.font = monoFont;
+          ctx.textAlign = lbl.align;
+          ctx.fillStyle = lbl.idx === 0 && specFreezeP > 0.45 ? palette.accent : palette.textMuted;
+          ctx.fillText(lbl.text, lbl.lx, Math.round(lbl.ly));
+          ctx.restore();
+        });
+      }
 
       // 2. MULTI-LANE JOB STREAMS: Triad -> submit_guard -> 5-Step Audit Corridor
       const laneYs = [-42, -21, 0, 21, 42];
@@ -643,7 +703,7 @@ export const agentAuditScene: RelayScenePlugin = {
         );
 
         if (laserIgnite > 0.08 && specFreezeP > 0.15) {
-          const pktT = (timeSec * (0.34 + li * 0.035) + li * 0.19) % 1;
+          const pktT = (((s * 2.1 + timeSec * 0.22 + li * 0.19) % 1) + 1) % 1;
           const cappedT = isHeroLane && defectActive ? Math.min(pktT, 0.78) : pktT;
           const pktPos = evalCubicBezier3D(p0, p1, p2, p3, cappedT);
           const pktPt = project3D(pktPos, retreatCam);
@@ -704,7 +764,7 @@ export const agentAuditScene: RelayScenePlugin = {
           ctx.restore();
         }
 
-        const gLbl = project3D([GUARD_X, 58, -28], retreatCam);
+        const gLbl = !isNarrow ? project3D([GUARD_X, 58, -28], retreatCam) : null;
         if (gLbl) {
           ctx.save();
           ctx.font = monoFont;
@@ -713,7 +773,7 @@ export const agentAuditScene: RelayScenePlugin = {
           ctx.fillText(
             dict.guardLabel,
             clampCenterX(gLbl.x, dict.guardLabel),
-            gLbl.y + (isNarrow ? 14 : 18) * retreatCam.scale,
+            Math.round(gLbl.y + 18 * retreatCam.scale),
           );
           ctx.restore();
         }
@@ -761,7 +821,7 @@ export const agentAuditScene: RelayScenePlugin = {
 
         if (verifiedP > 0.12) {
           const speed = 0.78 + (bi % 3) * 0.14;
-          const u = (timeSec * speed + bi * 0.17) % 1;
+          const u = (((s * 2.8 + timeSec * speed * 0.54 + bi * 0.17) % 1) + 1) % 1;
           const segF = u * 3;
           const segIdx = Math.min(2, Math.floor(segF));
           const loc = segF - segIdx;
@@ -814,7 +874,7 @@ export const agentAuditScene: RelayScenePlugin = {
           [gx, 62, -26],
           [gx, -62, -26],
         ];
-        const laserT = (timeSec * 0.64 + gi * 0.21) % 1;
+        const laserT = (((s * 2.8 - gi * 0.14 + timeSec * 0.28) % 1) + 1) % 1;
 
         drawTiltedPlane3D(ctx, retreatCam, corners, {
           stroke: gateStroke,
@@ -830,7 +890,7 @@ export const agentAuditScene: RelayScenePlugin = {
         });
 
         const isElevated = gi % 2 === 1;
-        const hdrZ = isNarrow ? 70 + (gi % 3) * 18 : isElevated ? 92 : 74;
+        const hdrZ = isNarrow ? (gi % 2 === 0 ? 74 : 98) : isElevated ? 92 : 74;
         drawLine3D(
           ctx,
           retreatCam,
@@ -842,6 +902,7 @@ export const agentAuditScene: RelayScenePlugin = {
 
         const hdr = project3D([gx, 0, hdrZ], retreatCam);
         if (hdr) {
+          const gateLabel = isNarrow ? `0${gi + 1}` : dict.gates[gi];
           ctx.save();
           ctx.font = monoFont;
           ctx.textAlign = 'center';
@@ -851,7 +912,7 @@ export const agentAuditScene: RelayScenePlugin = {
               : gatePass
                 ? palette.accent
                 : palette.textMuted;
-          ctx.fillText(dict.gates[gi], clampCenterX(hdr.x, dict.gates[gi]), hdr.y);
+          ctx.fillText(gateLabel, clampCenterX(hdr.x, gateLabel), Math.round(hdr.y));
           ctx.restore();
         }
       });
@@ -905,10 +966,10 @@ export const agentAuditScene: RelayScenePlugin = {
           true,
         );
 
-        const defectFoot = project3D([GATE_XS[3], 62, -26], retreatCam);
+        const defectFoot = !isNarrow ? project3D([GATE_XS[3], 62, -26], retreatCam) : null;
         if (defectFoot) {
-          const tagY = defectFoot.y + (isNarrow ? 18 : 22) * retreatCam.scale;
-          const defectText = isNarrow ? dict.defectTagShort : dict.defectTag;
+          const tagY = defectFoot.y + 22 * retreatCam.scale;
+          const defectText = dict.defectTag;
           ctx.save();
           ctx.strokeStyle = palette.dangerSoft;
           ctx.lineWidth = 0.85;
@@ -920,7 +981,7 @@ export const agentAuditScene: RelayScenePlugin = {
           ctx.font = monoFont;
           ctx.textAlign = 'center';
           ctx.fillStyle = palette.danger;
-          ctx.fillText(defectText, clampCenterX(defectFoot.x, defectText), tagY);
+          ctx.fillText(defectText, clampCenterX(defectFoot.x, defectText), Math.round(tagY));
           ctx.restore();
         }
         ctx.restore();
@@ -929,8 +990,8 @@ export const agentAuditScene: RelayScenePlugin = {
       if (returnLoopP > 0.01 && verifiedP < 0.85) {
         const loopAlpha = sceneAlpha * (1 - verifiedP * 0.72);
         const rp0: Vec3 = [GATE_XS[3], 0, 20];
-        const rp1: Vec3 = [-10, -18, 164];
-        const rp2: Vec3 = [-156, -14, 168];
+        const rp1: Vec3 = [-10, -18, 136];
+        const rp2: Vec3 = [-156, -14, 140];
         const rp3: Vec3 = [TRIAD_POS[0], 0, 20];
 
         ctx.save();
@@ -968,9 +1029,9 @@ export const agentAuditScene: RelayScenePlugin = {
         ctx.globalAlpha = sceneAlpha * verifiedP;
         drawLockBracket3D(ctx, exitPt, 13.5 * retreatCam.scale, palette.accent, 1.5, false);
 
-        const verFoot = project3D([GATE_XS[4], 62, -26], retreatCam);
+        const verFoot = !isNarrow ? project3D([GATE_XS[4], 62, -26], retreatCam) : null;
         if (verFoot) {
-          const vTagY = verFoot.y + (isNarrow ? 18 : 22) * retreatCam.scale;
+          const vTagY = verFoot.y + 22 * retreatCam.scale;
           ctx.strokeStyle = palette.accentSoft;
           ctx.lineWidth = 0.85;
           ctx.beginPath();
@@ -981,7 +1042,7 @@ export const agentAuditScene: RelayScenePlugin = {
           ctx.font = monoFont;
           ctx.textAlign = 'center';
           ctx.fillStyle = palette.accent;
-          ctx.fillText(dict.verifiedTag, clampCenterX(verFoot.x, dict.verifiedTag), vTagY);
+          ctx.fillText(dict.verifiedTag, clampCenterX(verFoot.x, dict.verifiedTag), Math.round(vTagY));
         }
         ctx.restore();
       }
@@ -1012,7 +1073,7 @@ export const agentAuditScene: RelayScenePlugin = {
           ctx.fillText(
             dict.arbitrationTag,
             clampCenterX(crestPt.x, dict.arbitrationTag),
-            crestPt.y - 12,
+            Math.round(crestPt.y - 12),
           );
         }
         ctx.restore();
@@ -1059,7 +1120,7 @@ export const agentAuditScene: RelayScenePlugin = {
         showLeftBusPads: true,
       });
 
-      const cpuLabelFade = 1 - smoothstep(0.9872, 1.0, s);
+      const cpuLabelFade = 1 - smoothstep(0.72, 0.76, s);
       if (cpuLabelFade > 0.01) {
         const lblPt = project3D(
           [CPU_WORLD_POS[0], CPU_WORLD_POS[1] + CPU_WORLD_SIZE[1] * 0.56, -12],
@@ -1071,19 +1132,16 @@ export const agentAuditScene: RelayScenePlugin = {
           ctx.font = monoFont;
           ctx.fillStyle = cpuWaveP > 0.45 ? palette.accent : palette.textMuted;
           if (isNarrow) {
-            const rx = Math.min(w - 16, lblPt.x + 28);
-            const parts = dict.hpc.split('·').map((seg) => seg.trim());
+            const rx = Math.round(Math.min(w - 14, lblPt.x + 28));
+            const ry = Math.round(lblPt.y + 18 * stageScale);
             ctx.textAlign = 'right';
-            ctx.fillText(parts[0] ?? dict.hpc, rx, lblPt.y + 18 * stageScale);
-            if (parts[1]) {
-              ctx.fillText(parts[1], rx, lblPt.y + 18 * stageScale + 16);
-            }
+            ctx.fillText('COMPUTE CORE', rx, ry);
           } else {
             ctx.textAlign = 'center';
             ctx.fillText(
               dict.hpc,
               clampCenterX(lblPt.x, dict.hpc),
-              lblPt.y + 20 * stageScale,
+              Math.round(lblPt.y + 20 * stageScale),
             );
           }
           ctx.restore();
@@ -1096,25 +1154,23 @@ export const agentAuditScene: RelayScenePlugin = {
 
   updateHud(frameState: RelayFrameState, hud: RelayHudBindings, force: boolean): void {
     const { scene, lang, palette } = frameState;
-    const s = computeLocalCursor(scene);
+    const p = scene.localProgress;
 
-    const agIn = smoothstep(-0.2821, -0.0513, s);
-    const agOut = smoothstep(0.9487, 1.1282, s);
-    const agAlpha =
-      scene.preEntryProgress > 0 || scene.incomingProgress > 0 ? agIn * (1 - agOut) : 0;
+    // Pure Exit -> Morph -> Enter: enters after 01->02 morph settles, exits at p = 0.76 BEFORE 03 pre-entry!
+    const env = computeActiveHoldTextEnvelope(p, 0.04, 0.12, 0.68, 0.76);
+    const agAlpha = scene.incomingProgress >= 1 ? env.alpha : 0;
 
     setLayerVisual(
       hud.agentHud,
       agAlpha,
-      (1 - agIn) * 20 - agOut * 20,
-      (1 - agIn) * 5 + agOut * 5,
+      (1 - env.inP) * 18 - env.outP * 18,
+      (1 - env.inP) * 4 + env.outP * 4,
     );
-    setLayerVisual(hud.agentTelemetry, agAlpha, (1 - agIn) * 10, 0);
+    setLayerVisual(hud.agentTelemetry, agAlpha, (1 - env.inP) * 8, 0);
 
     if (agAlpha > 0.01) {
-      const stepIdx =
-        s < 0.0769 ? 0 : s < 0.2308 ? 1 : s < 0.3590 ? 2 : s < 0.7436 ? 3 : 4;
-      const isInterceptFlash = s >= 0.2308 && s <= 0.5641 && stepIdx === 3;
+      const stepIdx = p < 0.18 ? 0 : p < 0.28 ? 1 : p < 0.38 ? 2 : p < 0.56 ? 3 : 4;
+      const isInterceptFlash = p >= 0.38 && p <= 0.52 && stepIdx === 3;
       const nextKey = `${stepIdx}|${isInterceptFlash ? 1 : 0}|${lang}|${palette.isDark ? 1 : 0}`;
 
       if (force || nextKey !== lastTelemetryKey) {

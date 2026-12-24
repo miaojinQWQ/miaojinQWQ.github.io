@@ -4,7 +4,11 @@ import { ENABLE_AETHER_MODE } from '../config/features';
 import { copyToClipboard } from '../lib/clipboard';
 import { getDictionary } from '../lib/i18n';
 import { announceStatus } from '../lib/live-announcer';
-import { navigateToSection, navigateToY } from '../lib/navigation';
+import {
+  navigateToSection,
+  navigateToY,
+  resolveRelaySceneTargetY,
+} from '../lib/navigation';
 import {
   setLang,
   setMode,
@@ -236,19 +240,12 @@ export default function CommandPalette({
         run: () => {
           closeModal();
           const go = () => {
-            const dft = document.getElementById('order-dft');
-            if (!dft) {
-              if (window.location.pathname !== '/') {
-                window.location.href = '/#order-dft';
-              }
+            const bridgedY = resolveRelaySceneTargetY('coin-cell-dft', 0.68);
+            if (bridgedY !== null) {
+              navigateToY(bridgedY);
               return;
             }
-            const vh = window.innerHeight || 1;
-            const targetY =
-              dft.getBoundingClientRect().top +
-              window.scrollY +
-              Math.max(0, dft.offsetHeight - vh) * 0.72;
-            navigateToY(targetY);
+            navigateToSection('order-dft', { fallbackMode: 'order' });
           };
           if (ENABLE_AETHER_MODE && mode !== 'order') {
             setMode('order');

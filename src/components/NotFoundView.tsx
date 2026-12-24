@@ -7,15 +7,12 @@ export default function NotFoundView() {
 
   return (
     <main id="main" className="relative isolate flex min-h-svh flex-col items-center justify-center px-6 py-24 text-center">
-      <p
-        className="font-mono type-mono-micro tracking-[0.2em] uppercase"
-        style={{ color: 'var(--accent)' }}
-      >
-        404 · NOT FOUND
+      <p className="section-eyebrow">
+        404 — Not Found
       </p>
 
       <h1
-        className="mt-5 text-[clamp(2rem,1.5rem+2vw,4rem)] font-semibold leading-[1.1] tracking-[-0.035em] text-balance"
+        className="font-display mt-5 text-[clamp(2rem,1.5rem+2vw,4rem)] leading-[1.12] text-balance"
         style={{ color: 'var(--text-primary)' }}
       >
         {isEn ? 'This page does not exist.' : '未找到该页面。'}

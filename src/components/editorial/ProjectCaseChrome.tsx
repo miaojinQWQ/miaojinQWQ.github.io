@@ -30,16 +30,14 @@ export function ProjectCaseHeader({ project, fallbackGithub }: ProjectCaseHeader
         <span>{labels.backToProjects}</span>
       </a>
 
-      <div className="mt-10 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono type-zh-meta tracking-[0.1em] uppercase">
-        <span style={{ color: 'var(--accent)' }}>{project.indexTag[lang]}</span>
-        <span aria-hidden="true" style={{ color: 'var(--text-tertiary)' }}>
-          ·
-        </span>
-        <span style={{ color: 'var(--text-tertiary)' }}>{project.domain[lang]}</span>
+      <div className="section-eyebrow mt-10 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span>{project.indexTag[lang]}</span>
+        <span aria-hidden="true">—</span>
+        <span>{project.domain[lang]}</span>
       </div>
 
       <h1
-        className="mt-4 max-w-4xl text-[clamp(2rem,1.5rem+1.8vw,3.75rem)] font-semibold leading-[1.12] tracking-[-0.032em] text-balance"
+        className="font-display mt-4 max-w-4xl text-[clamp(2rem,1.5rem+1.8vw,3.75rem)] leading-[1.14] text-balance"
         style={{ color: 'var(--text-primary)' }}
       >
         {project.title[lang]}

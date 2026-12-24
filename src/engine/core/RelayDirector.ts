@@ -1,4 +1,4 @@
-import { clamp } from '../../lib/canvas3d';
+import { clamp, lerp, smoothstep } from '../../lib/canvas3d';
 import {
   navigateToY,
   notifyActiveNavSection,
@@ -17,13 +17,59 @@ import type {
 } from './types';
 
 export const MAX_DELTA_TIME_SEC = 0.05;
-export const DEFAULT_SCROLL_LAMBDA = 8.5;
-export const NAV_BOOST_SCROLL_LAMBDA = 22.0;
+/** Crisp-Cream continuous adaptive damping bounds: gentle wheel ticks stay silky, fast scrolls stay ultra-responsive */
+export const DESKTOP_SCROLL_LAMBDA_MIN = 11.5;
+export const DESKTOP_SCROLL_LAMBDA_MAX = 26.0;
+export const COARSE_SCROLL_LAMBDA_MIN = 26.0;
+export const COARSE_SCROLL_LAMBDA_MAX = 32.0;
+export const DEFAULT_SCROLL_LAMBDA = DESKTOP_SCROLL_LAMBDA_MIN;
+export const COARSE_SCROLL_LAMBDA = COARSE_SCROLL_LAMBDA_MIN;
+export const ADAPTIVE_DELTA_LOW_PX = 64;
+export const ADAPTIVE_DELTA_HIGH_PX = 420;
+export const NAV_BOOST_SCROLL_LAMBDA = 28.0;
 export const POINTER_LAMBDA = 7.2;
-/** Cap total 2D canvas backing-store pixels (~8.5 MP) so 2560x1440@1.5 (3840x2160 native 4K = 8.29MP) renders razor-sharp */
-export const MAX_CANVAS_PIXELS = 8_500_000;
+/** Cap total 2D canvas backing-store pixels (~15 MP) so 2560x1440@1.5/2.0 & 1080p@2.5 render at full native DPR */
+export const MAX_CANVAS_PIXELS = 15_000_000;
 const IDLE_STREAK_THRESHOLD = 30;
 const IDLE_FRAME_INTERVAL_MS = 1000 / 24;
+
+/**
+ * Resolves the active top-navigation anchor without letting tall 4K viewports
+ * falsely highlight `order-dft` at scrollY = 0 when Hero track height < vh * 0.36.
+ */
+export function resolveTopNavActiveSectionId(
+  scrollY: number,
+  viewportHeight: number,
+  timeline: TimelineSnapshot,
+  navSectionTops: readonly { id: string; top: number }[],
+): string {
+  const vh = Math.max(1, viewportHeight);
+  const probe = scrollY + vh * 0.36;
+  const readingEntry = navSectionTops.find((entry) => entry.id === 'order-profile');
+  const readingStartTop = readingEntry ? readingEntry.top : Number.POSITIVE_INFINITY;
+
+  if (probe < readingStartTop && timeline.scenes.length > 0) {
+    return timeline.activeSceneIndex <= 0 ? 'order-hero' : 'order-dft';
+  }
+
+  let activeId = navSectionTops[0]?.id ?? 'order-hero';
+  for (let i = 0; i < navSectionTops.length; i += 1) {
+    if (probe >= navSectionTops[i].top) {
+      activeId = navSectionTops[i].id;
+    }
+  }
+  return activeId;
+}
+
+/**
+ * Pure C¹ smoothstep adaptive damping solver (zero discrete if/else threshold jumps).
+ */
+export function computeAdaptiveScrollLambda(deltaPx: number, isCoarse: boolean): number {
+  const t = smoothstep(ADAPTIVE_DELTA_LOW_PX, ADAPTIVE_DELTA_HIGH_PX, Math.abs(deltaPx));
+  return isCoarse
+    ? lerp(COARSE_SCROLL_LAMBDA_MIN, COARSE_SCROLL_LAMBDA_MAX, t)
+    : lerp(DESKTOP_SCROLL_LAMBDA_MIN, DESKTOP_SCROLL_LAMBDA_MAX, t);
+}
 
 /**
  * Frame-rate independent exponential damping step with strict dt upper-bound guard.
@@ -40,10 +86,10 @@ export function stepExponentialDamping(
 }
 
 /**
- * Computes effective DPR capped at 2 and bounded by the pixel budget.
+ * Computes effective DPR capped at 2.5 and bounded by the pixel budget.
  */
 export function computeBudgetedDpr(cssWidth: number, cssHeight: number, rawDpr: number): number {
-  const capped = Math.min(Math.max(1, rawDpr || 1), 2);
+  const capped = Math.min(Math.max(1, rawDpr || 1), 2.5);
   const pixels = Math.max(1, cssWidth) * Math.max(1, cssHeight);
   if (pixels * capped * capped <= MAX_CANVAS_PIXELS) {
     return capped;
@@ -62,6 +108,7 @@ export class RelayDampingController {
   public targetPy = 0;
   public px = 0;
   public py = 0;
+  public coarsePointer = false;
   public navBoost = false;
   public suppressTransientFrames = 0;
 
@@ -91,7 +138,11 @@ export class RelayDampingController {
   public step(rawDtSec: number): { dt: number; suppressTransients: boolean } {
     const dt = clamp(rawDtSec, 0.0001, MAX_DELTA_TIME_SEC);
     const prevY = this.smoothScrollY;
-    const lambda = this.navBoost ? NAV_BOOST_SCROLL_LAMBDA : DEFAULT_SCROLL_LAMBDA;
+    const deltaPx = this.targetScrollY - this.smoothScrollY;
+    const adaptiveLambda = computeAdaptiveScrollLambda(deltaPx, this.coarsePointer);
+    const lambda = this.navBoost
+      ? Math.max(adaptiveLambda, NAV_BOOST_SCROLL_LAMBDA)
+      : adaptiveLambda;
     this.smoothScrollY = stepExponentialDamping(this.smoothScrollY, this.targetScrollY, lambda, dt);
     this.scrollVelocity = (this.smoothScrollY - prevY) / dt;
 
@@ -222,6 +273,14 @@ export class RelayDirector {
   public start(): void {
     if (this.isDisposed) return;
 
+    const coarseMq = window.matchMedia('(pointer: coarse)');
+    this.damping.coarsePointer = coarseMq.matches;
+    const onCoarseChange = (e: MediaQueryListEvent) => {
+      this.damping.coarsePointer = e.matches;
+    };
+    coarseMq.addEventListener('change', onCoarseChange);
+    this.cleanupListeners.push(() => coarseMq.removeEventListener('change', onCoarseChange));
+
     this.resize(true);
     this.timeline.observeDOM(
       this.root,
@@ -254,6 +313,14 @@ export class RelayDirector {
         this.damping.navBoost = active;
         if (active) this.wakeFromIdle();
       },
+      resolveSceneJumpY: (anchorOrSceneId, localProgress) => {
+        this.timeline.measureFromDOM(this.root, this.h);
+        const plugin = this.plugins.find(
+          (p) => p.navAnchor === anchorOrSceneId || p.id === anchorOrSceneId,
+        );
+        if (!plugin || plugin.trackMode === 'exit-handoff') return null;
+        return this.timeline.getSceneJumpY(plugin.id, localProgress);
+      },
     });
 
     const onScroll = () => {
@@ -272,6 +339,7 @@ export class RelayDirector {
     };
 
     const onResize = () => {
+      this.damping.coarsePointer = window.matchMedia('(pointer: coarse)').matches;
       this.resize(false);
       this.timeline.measureFromDOM(this.root, this.h);
       this.measureTopNavSections();
@@ -537,8 +605,9 @@ export class RelayDirector {
     overrideH?: number,
     overrideDpr?: number,
   ): void {
-    const nextW = Math.max(1, Math.round(overrideW ?? (this.canvas.clientWidth || window.innerWidth)));
-    const nextH = Math.max(1, Math.round(overrideH ?? (this.canvas.clientHeight || window.innerHeight)));
+    const rect = this.canvas.getBoundingClientRect();
+    const nextW = Math.max(1, Math.round(overrideW ?? (rect.width || this.canvas.clientWidth || window.innerWidth)));
+    const nextH = Math.max(1, Math.round(overrideH ?? (rect.height || this.canvas.clientHeight || window.innerHeight)));
     const isCoarse = window.matchMedia('(pointer: coarse)').matches;
 
     // Coarse-pointer (phone portrait/landscape & iPad) URL-bar collapse jitter lock
@@ -577,14 +646,12 @@ export class RelayDirector {
   private syncTopNavActiveSection(): void {
     if (this.getSiteState().mode !== 'order' || this.navSectionTops.length === 0) return;
     const vh = window.innerHeight || this.h || 1;
-    const probe = window.scrollY + vh * 0.36;
-
-    let activeId = this.navSectionTops[0].id;
-    for (let i = 0; i < this.navSectionTops.length; i += 1) {
-      if (probe >= this.navSectionTops[i].top) {
-        activeId = this.navSectionTops[i].id;
-      }
-    }
+    const activeId = resolveTopNavActiveSectionId(
+      window.scrollY,
+      vh,
+      this.timeline.evaluate(window.scrollY),
+      this.navSectionTops,
+    );
     notifyActiveNavSection(activeId);
   }
 

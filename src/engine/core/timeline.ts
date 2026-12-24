@@ -53,9 +53,9 @@ export function computeTrackMetrics(
       startY = prev ? Math.max(prev.endY, naturalEntry) : naturalEntry;
       const settleRatio = cfg.settleViewportFraction ?? 0.78;
       endY = startY + Math.max(1, vh * settleRatio);
-    } else if (cfg.trackMode === 'viewport' || rect.height <= vh) {
+    } else if (cfg.trackMode === 'viewport' || cfg.trackMode === 'continuous' || rect.height <= vh) {
       startY = Math.max(0, rect.top);
-      // Viewport tracks span cleanly from their own top to the start of the next DOM track
+      // Viewport & continuous tracks span cleanly from their own top to the start of the next DOM track (zero wasted gap)
       const naturalEnd = nextRect ? nextRect.top : rect.top + Math.max(1, rect.height);
       endY = Math.max(startY + 1, naturalEnd);
     } else {

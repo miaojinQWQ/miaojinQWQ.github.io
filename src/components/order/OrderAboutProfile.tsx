@@ -47,16 +47,13 @@ export default function OrderAboutProfile({ persona, contacts }: OrderAboutProfi
       <div className="container-content px-6 py-24 sm:px-10 sm:py-32 min-[1920px]:py-40">
         {/* Clean Section Opening (Hero manifesto & bio now live on Screen 00) */}
         <div>
-          <p
-            className="font-mono type-zh-meta tracking-[0.14em] uppercase"
-            style={{ color: 'var(--accent)' }}
-          >
+          <p className="section-eyebrow">
             {t.eyebrow}
           </p>
 
           <h2
             id="order-profile-heading"
-            className="mt-3 text-[clamp(2rem,1.5rem+1.5vw,3.75rem)] font-semibold tracking-[-0.03em]"
+            className="font-display mt-3 text-[clamp(2rem,1.5rem+1.5vw,3.75rem)] leading-[1.12]"
             style={{ color: 'var(--text-primary)' }}
           >
             {t.sectionTitle}
@@ -121,8 +118,8 @@ export default function OrderAboutProfile({ persona, contacts }: OrderAboutProfi
                 style={{ borderTop: '1px solid var(--hairline)' }}
               >
                 <span
-                  className="font-mono type-mono-micro tracking-[0.12em]"
-                  style={{ color: 'var(--accent)' }}
+                  className="font-mono type-mono-micro tracking-[0.08em]"
+                  style={{ color: 'var(--text-tertiary)' }}
                 >
                   {cap.index}
                 </span>

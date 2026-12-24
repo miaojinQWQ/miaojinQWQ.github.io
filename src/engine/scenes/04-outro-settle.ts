@@ -14,11 +14,12 @@ import type {
   SceneTimelineState,
 } from '../core/types';
 import {
+  WORKSTATION_ASSEMBLED_ZOOM,
   computeWorkstationCadScale,
   drawAssembledWorkstation3D,
 } from '../primitives/atx-workstation';
 
-// Matches exact Scene 03 -> Scene 04 HUD/callout crossfade proportion (0.40 / 0.98)
+// Matches exact Scene 03 -> Scene 04 callout crossfade proportion (0.40 / 0.98)
 const OUTRO_TAIL_SCALE = 0.40 / 0.98;
 
 /**
@@ -32,7 +33,7 @@ export const outroSettleScene: RelayScenePlugin = {
   navAnchor: 'order-profile',
   trackSelector: '[data-relay-scene="outro-settle"]',
   trackMode: 'exit-handoff',
-  settleViewportFraction: 0.78,
+  settleViewportFraction: 0.62,
   defaultJumpProgress: 0,
 
   getFanDriveRate(scene: SceneTimelineState): number {
@@ -52,12 +53,12 @@ export const outroSettleScene: RelayScenePlugin = {
     if (exitAlpha <= 0.005) return;
 
     const isMobile = w < 640;
-    const fallbackCadScale = computeWorkstationCadScale(w, h) * 1.18;
+    const fallbackCadScale = computeWorkstationCadScale(w, h) * WORKSTATION_ASSEMBLED_ZOOM;
 
     const base = handoff.pcAssembly;
     const baseCam: Camera3D = base?.cam ?? {
       cx: w * 0.5,
-      cy: h * (isMobile ? 0.61 : 0.57),
+      cy: h * (isMobile ? 0.61 : 0.59),
       scale: fallbackCadScale,
       yaw: -0.38 + px * 0.11,
       pitch: 0.90 + py * 0.07,
@@ -90,12 +91,10 @@ export const outroSettleScene: RelayScenePlugin = {
   updateHud(frameState: RelayFrameState, hud: RelayHudBindings): void {
     const outroP = frameState.scene.localProgress;
 
-    // Fade out Scene 03 Hardware HUD seamlessly once entering outro settle
+    // Keep Scene 03 Hardware HUD cleanly hidden once entering outro settle
     if (frameState.scene.incomingProgress >= 1) {
-      const uTail = 1.0 + outroP * OUTRO_TAIL_SCALE;
-      const hwOut = smoothstep(0.9796, 1.1020, uTail);
-      setLayerVisual(hud.hwHud, 1 - hwOut, -hwOut * 20, hwOut * 5);
-      setLayerVisual(hud.hwCaption, 1 - hwOut, 0, 0);
+      setLayerVisual(hud.hwHud, 0, -20, 0);
+      setLayerVisual(hud.hwCaption, 0, 0, 0);
     }
 
     // Bottom-corner 4-stage ruler hides gracefully once entering Reading Zone

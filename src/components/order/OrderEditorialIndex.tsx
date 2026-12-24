@@ -38,15 +38,12 @@ export default function OrderEditorialIndex({
       <div className="container-content px-6 py-24 sm:px-10 sm:py-32 min-[1920px]:py-40">
         <div className="mb-14 flex flex-col gap-3 sm:mb-20 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p
-              className="font-mono type-mono-micro tracking-[0.16em] uppercase"
-              style={{ color: 'var(--accent)' }}
-            >
+            <p className="section-eyebrow">
               {t.indexEyebrow}
             </p>
             <h2
               id="order-index-heading"
-              className="mt-3 text-[clamp(2rem,1.5rem+1.5vw,3.75rem)] font-semibold tracking-[-0.03em]"
+              className="font-display mt-3 text-[clamp(2rem,1.5rem+1.5vw,3.75rem)] leading-[1.12]"
               style={{ color: 'var(--text-primary)' }}
             >
               {t.indexTitle}
@@ -125,7 +122,7 @@ export default function OrderEditorialIndex({
                     <span
                       className="block transition-transform duration-300 sm:col-span-8"
                       style={{
-                        transform: isHovered ? 'translateX(8px)' : 'translateX(0)',
+                        transform: isHovered ? 'translateX(8px)' : 'none',
                         transitionTimingFunction: 'cubic-bezier(0.23, 1, 0.32, 1)',
                       }}
                     >

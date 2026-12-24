@@ -96,7 +96,7 @@ function syncDom(snapshot: SiteStateSnapshot): void {
         ? '#060919'
         : snapshot.resolvedOrderTheme === 'dark'
           ? '#000000'
-          : '#FAF9F5';
+          : '#FFFFFF';
   }
 
   const skipLink = document.getElementById('skip-to-main');

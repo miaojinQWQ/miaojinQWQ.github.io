@@ -7,20 +7,22 @@ import {
   drawSphere3D,
   easeInOutCubic,
   easeOutCubic,
-  getCanvasMonoFontSize,
   lerp,
   project3D,
   smoothstep,
 } from '../../lib/canvas3d';
-import { getDictionary } from '../../lib/i18n';
-import { setLayerVisual } from '../core/hud-utils';
+import { computeActiveHoldTextEnvelope, setLayerVisual } from '../core/hud-utils';
 import type {
   HandoffState,
   RelayFrameState,
   RelayHudBindings,
   RelayScenePlugin,
 } from '../core/types';
-import { computeCoinCellCamera, drawCoinCellAssembly3D } from '../primitives/coin-cell';
+import {
+  computeCoinCellCamera,
+  computeStaggeredCoinCellState,
+  drawCoinCellAssembly3D,
+} from '../primitives/coin-cell';
 
 export type DftMolKind = 'cluster' | 'ring6' | 'poly3' | 'poly5' | 'octa' | 'tetra' | 'hexshard';
 
@@ -72,6 +74,8 @@ export interface DftSafeZoneParams {
   timeSec: number;
   burst: number;
   cam: Camera3D;
+  /** Optional normalized scroll drift phase [0, 1] for Active Hold molecular parallax */
+  scrollDrift?: number;
 }
 
 export interface DftMoleculeSafeState {
@@ -123,20 +127,21 @@ export function computeDftMoleculeSafeState(
   const { w, h, px, py, timeSec, burst, cam } = params;
   const isMobile = w < 640;
 
-  const steadyMolSizeScale = isMobile ? 0.62 : clamp(Math.min(w, h) / 760, 0.85, 1.3);
+  const steadyMolSizeScale = isMobile ? 0.64 : clamp(Math.min(w, h) / 760, 0.88, 1.48);
   const sSteady = 26 * m.scale * steadyMolSizeScale;
-  const s = sSteady * lerp(2.15, 1, burst);
+  // Microscope zoom-in optics: start small on the enlarging cathode lattice and magnify to 1.0x
+  const s = sSteady * lerp(0.38, 1.0, burst);
 
-  // Conservative worst-case projected screen radius across arbitrary 3D rotation
+  // Conservative worst-case projected screen radius across arbitrary 3D rotation & Z-breathing
   const r3d = sSteady * MOL_BOUNDING_MULT[m.kind];
-  const pkMax = cam.fov / Math.max(40, cam.camZ - m.zDepth - r3d);
+  const pkMax = cam.fov / Math.max(40, cam.camZ - (m.zDepth + 28) - r3d);
   const rScreen = r3d * pkMax + 4;
 
   // Outer safe-zone margins respecting navbar height, E(z) potential curve & progress ruler
-  const navH = w >= 2240 ? 64 : w >= 1920 ? 62 : 56;
+  const navH = w >= 2300 ? 70 : w >= 1920 ? 63 : 56;
   const marginX = isMobile ? 20 : Math.max(48, w * 0.04);
   const marginTop = navH + (isMobile ? 16 : 24);
-  const marginBottom = isMobile ? 76 : h >= 1200 ? 116 : 96;
+  const marginBottom = isMobile ? 92 : h >= 1200 ? 148 : 112;
 
   const depthNorm = clamp((m.zDepth + 150) / 260, 0, 1);
   const parMaxX = isMobile ? 0 : 14 + depthNorm * 20;
@@ -151,11 +156,11 @@ export function computeDftMoleculeSafeState(
 
   // Inner exclusion box matching the centered 2x3 capability matrix widths
   const matrixW =
-    w >= 1920 ? 980 : w >= 1536 ? 900 : w >= 1280 ? 820 : Math.min(w - 48, 768);
-  const innerHalfW = isMobile ? 0 : matrixW * 0.5 + 24 + rScreen * 0.5;
+    w >= 2300 ? 1160 : w >= 1920 ? 1044 : w >= 1536 ? 928 : w >= 1280 ? 832 : Math.min(w - 48, 768);
+  const innerHalfW = isMobile ? 0 : matrixW * 0.5 + 24 + rScreen * 0.45;
   const innerHalfH = isMobile
     ? Math.min(h * 0.21, 175)
-    : Math.min(h * 0.24, 220) + rScreen * 0.4;
+    : Math.min(h * 0.22, 220) + rScreen * 0.25;
 
   const cx = cam.cx;
   const cy = cam.cy;
@@ -187,24 +192,32 @@ export function computeDftMoleculeSafeState(
   const baseSx = minBaseX <= maxBaseX ? clamp(baseSxRaw, minBaseX, maxBaseX) : cx;
   const baseSy = minBaseY <= maxBaseY ? clamp(baseSyRaw, minBaseY, maxBaseY) : cy;
 
-  const radFactor = lerp(0.18, 1.0, burst);
+  const radFactor = lerp(0.14, 1.0, burst);
   const animSx = lerp(cx, baseSx, radFactor);
   const animSy = lerp(cy, baseSy, radFactor);
 
   const parX = clamp(px, -1, 1) * parMaxX * radFactor;
   const parY = clamp(py, -1, 1) * parMaxY * radFactor;
-  const driftX = Math.sin(timeSec * 0.4 + m.phase) * driftMaxX * radFactor;
-  const driftY = Math.cos(timeSec * 0.35 + m.phase) * driftMaxY * radFactor;
+  const scrollDrift = params.scrollDrift ?? 0;
+  const driftPhase = timeSec * 0.35 + scrollDrift * (m.id % 2 === 0 ? 4.2 : -3.8);
+  const driftX = Math.sin(driftPhase + m.phase) * driftMaxX * radFactor;
+  const driftY = Math.cos(driftPhase * 0.92 + m.phase) * driftMaxY * radFactor;
 
-  const hardMinX = Math.min(marginX + rScreen, w * 0.5);
-  const hardMaxX = Math.max(w - marginX - rScreen, w * 0.5);
-  const hardMinY = Math.min(marginTop + rScreen, h * 0.5);
-  const hardMaxY = Math.max(h - marginBottom - rScreen, h * 0.5);
+  const zBreath = Math.sin(scrollDrift * Math.PI * 2 + m.phase) * 28 * burst;
+  // Rise forward out of the cathode surface plane toward the viewer as the lens zooms in
+  const zPos = m.zDepth + zBreath - (1 - burst) * 140;
+  const r3dNow = s * MOL_BOUNDING_MULT[m.kind];
+  const pkNow = cam.fov / Math.max(40, cam.camZ - zPos - r3dNow);
+  const rClamp = Math.max(rScreen, r3dNow * pkNow + 4);
+
+  const hardMinX = Math.min(marginX + rClamp, w * 0.5);
+  const hardMaxX = Math.max(w - marginX - rClamp, w * 0.5);
+  const hardMinY = Math.min(marginTop + rClamp, h * 0.5);
+  const hardMaxY = Math.max(h - marginBottom - rClamp, h * 0.5);
 
   const screenX = clamp(animSx + parX + driftX, hardMinX, hardMaxX);
   const screenY = clamp(animSy + parY + driftY, hardMinY, hardMaxY);
 
-  const zPos = m.zDepth + (1 - burst) * 220;
   const invPk = (cam.camZ - zPos) / cam.fov;
   const worldOrigin: Vec3 = [(screenX - cx) * invPk, (screenY - cy) * invPk, zPos];
 
@@ -226,8 +239,53 @@ export function computeDftMoleculeSafeState(
   };
 }
 
-// Outgoing handoff gap weight relative to this scene's sticky track (0.16 / 1.44)
-const OUT_TAIL_WEIGHT = 0.16 / 1.44;
+// Split between 01-A (staggered coin-cell teardown & microscope dive) and 01-B (DFT cosmos + pure 01->02 morph corridor)
+const ACT_A_SPLIT = 0.46;
+
+export interface CoinCellMicroscopeBlend {
+  dive: number;
+  coinAlpha: number;
+  cosmosIn: number;
+  cosmosOut: number;
+  cosmosAlpha: number;
+  burst: number;
+  scrimAndCurveAlpha: number;
+  matrixEnv: { alpha: number; inP: number; outP: number };
+}
+
+/**
+ * Pure one-shot microscope blend curve bridging the enlarging CR2032 cathode lattice
+ * directly into emerging 3D DFT molecules (no blank/grid-only gap):
+ * - dive [0.33 -> 0.50]: zooms smoothly into the active cathode surface
+ * - coinAlpha [0.45 -> 0.54]: cathode stays 100% lit until molecules bloom on top of it
+ * - cosmosIn [0.39 -> 0.51] & burst [0.39 -> 0.56]: molecules magnify outward from the lattice
+ * - scrimAndCurveAlpha [0.50 -> 0.57]: center scrim & E(z) curves wait until lattice dissolves
+ */
+export function computeCoinCellMicroscopeBlend(p: number): CoinCellMicroscopeBlend {
+  const pClamped = clamp(p, 0, 1);
+  const dive = easeInOutCubic(smoothstep(0.33, 0.50, pClamped));
+  const coinAlpha = 1 - smoothstep(0.45, 0.54, pClamped);
+
+  const cosmosIn = smoothstep(0.39, 0.51, pClamped);
+  const cosmosOut = 1 - smoothstep(0.84, 1.0, pClamped);
+  const cosmosAlpha = cosmosIn * cosmosOut;
+  const burst = easeOutCubic(smoothstep(0.39, 0.56, pClamped));
+
+  const scrimAndCurveAlpha = smoothstep(0.50, 0.57, pClamped) * cosmosOut;
+  // Clears at 0.835 < 0.84 so 02 pre-entry corridor stays 100% text-free
+  const matrixEnv = computeActiveHoldTextEnvelope(pClamped, 0.51, 0.57, 0.78, 0.835);
+
+  return {
+    dive,
+    coinAlpha,
+    cosmosIn,
+    cosmosOut,
+    cosmosAlpha,
+    burst,
+    scrimAndCurveAlpha,
+    matrixEnv,
+  };
+}
 
 function rotLocal(p: Vec3, ax: number, ay: number): Vec3 {
   const cx = Math.cos(ax);
@@ -253,10 +311,10 @@ export const coinCellDftScene: RelayScenePlugin = {
   id: 'coin-cell-dft',
   navAnchor: 'order-dft',
   trackSelector: '[data-relay-scene="coin-cell-dft"]',
-  trackMode: 'sticky',
+  trackMode: 'continuous',
   rulerIndex: 1,
-  rulerHandoff: (_scene, prevScene) => Boolean(prevScene && prevScene.localProgress >= 0.857),
-  defaultJumpProgress: 0.24,
+  rulerHandoff: (_scene, prevScene) => Boolean(prevScene && prevScene.localProgress >= 0.92),
+  defaultJumpProgress: 0.28,
 
   dispose(): void {
     cachedDftScrimKey = '';
@@ -270,23 +328,26 @@ export const coinCellDftScene: RelayScenePlugin = {
     if (scene.incomingProgress < 1 || scene.outgoingProgress >= 0.999) return;
 
     const p = scene.localProgress;
-    const out = scene.outgoingProgress;
-    const phaseTail = p + out * OUT_TAIL_WEIGHT;
 
     const isMobile = w < 640;
-    const dict = getDictionary(lang).order.oneShot;
+    const tA = clamp(p / ACT_A_SPLIT, 0, 1);
+    const blend = computeCoinCellMicroscopeBlend(p);
 
-    const explode = easeInOutCubic(smoothstep(0.0833, 0.3889, p));
-    const dive = easeInOutCubic(smoothstep(0.4306, 0.6181, p));
-    const coinAlpha = 1 - smoothstep(0.5694, 0.6528, p);
-    const leaderAlpha =
-      smoothstep(0.1806, 0.2917, p) * (1 - smoothstep(0.4097, 0.4861, p));
+    const staggered = computeStaggeredCoinCellState(tA);
+    const explode = staggered.overallExplode;
+    const { dive, coinAlpha, cosmosAlpha, burst, scrimAndCurveAlpha } = blend;
+    const maxLeader = Math.max(
+      staggered.leaders.housing,
+      staggered.leaders.cathode,
+      staggered.leaders.separator,
+      staggered.leaders.anode,
+      staggered.leaders.base,
+    );
 
-    const cosmosIn = smoothstep(0.5417, 0.6944, p);
-    const cosmosOut = 1 - smoothstep(0.9167, 1.0556, phaseTail);
-    const cosmosAlpha = cosmosIn * cosmosOut;
+    // Smooth continuous ~22° (0.38 rad) turntable sweep across [0, 0.74] with zero seam at tA=0
+    const orbitYawOffset = easeInOutCubic(clamp(tA / 0.74, 0, 1)) * 0.38 * (1 - dive);
 
-    // --- PART 1: Centered CR2032 5-Layer Explosion -> Dive-In into Active Cathode ---
+    // --- PART 1: Centered CR2032 5-Layer Staggered Explosion -> Showcase Breath -> Microscope Dive ---
     if (coinAlpha > 0.01) {
       const { cam } = computeCoinCellCamera({
         w,
@@ -297,6 +358,7 @@ export const coinCellDftScene: RelayScenePlugin = {
         slide: 1,
         explode,
         dive,
+        orbitYawOffset,
       });
 
       handoff.activeAnchor3D = [0, 0, 0];
@@ -308,16 +370,19 @@ export const coinCellDftScene: RelayScenePlugin = {
         explode,
         dive,
         coinAlpha,
-        leaderAlpha,
+        leaderAlpha: maxLeader,
+        layerExplodes: staggered.layers,
+        layerLeaders: staggered.leaders,
         palette,
         lang,
+        scrollPhase: tA,
       });
     }
 
-    // --- PART 2: 12-Structure 3D Molecular Deep Space (Act 4) ---
+    // --- PART 2: 12-Structure 3D Molecular Deep Space (blooms directly out of cathode lattice) ---
     if (cosmosAlpha > 0.01) {
-      const burst = easeOutCubic(smoothstep(0.5278, 0.6944, p));
-      const scrollSpin = (phaseTail - 0.6528) * 2.088;
+      const cosmosScroll = clamp((p - 0.39) / 0.61, 0, 1);
+      const scrollSpin = cosmosScroll * 3.6;
       const cam: Camera3D = {
         cx: w * 0.5,
         cy: h * 0.5,
@@ -330,7 +395,7 @@ export const coinCellDftScene: RelayScenePlugin = {
 
       // Low-contrast perspective background atomic dot lattice
       ctx.save();
-      ctx.globalAlpha = cosmosAlpha * (palette.isDark ? 0.22 : 0.16);
+      ctx.globalAlpha = cosmosAlpha * (palette.isDark ? 0.30 : 0.18);
       ctx.fillStyle = palette.strokeMid;
       const cols = isMobile ? 10 : 18;
       const rows = isMobile ? 8 : 11;
@@ -355,7 +420,7 @@ export const coinCellDftScene: RelayScenePlugin = {
       }
       ctx.restore();
 
-      const outMorph = smoothstep(0.9028, 1.0556, phaseTail);
+      const outMorph = smoothstep(0.84, 1.0, p);
 
       for (let mi = 0; mi < MOL_SPECS.length; mi += 1) {
         const m = MOL_SPECS[mi];
@@ -369,11 +434,13 @@ export const coinCellDftScene: RelayScenePlugin = {
           timeSec,
           burst,
           cam,
+          scrollDrift: cosmosScroll,
         });
         const { depthNorm, worldOrigin, s } = safe;
 
-        const ax = m.phase + timeSec * m.rotSpeedX + scrollSpin * 0.42;
-        const ay = m.phase * 0.7 + timeSec * m.rotSpeedY + scrollSpin * 0.58 + px * 0.35;
+        const ax = m.phase + timeSec * m.rotSpeedX + scrollSpin * (0.55 + m.rotSpeedX);
+        const ay =
+          m.phase * 0.7 + timeSec * m.rotSpeedY + scrollSpin * (0.72 + m.rotSpeedY) + px * 0.35;
 
         const strokeCol = m.accent ? palette.accent : palette.strokePrimary;
         const bondCol = m.accent ? palette.accent : palette.strokeMid;
@@ -396,8 +463,31 @@ export const coinCellDftScene: RelayScenePlugin = {
         ctx.save();
         ctx.globalAlpha =
           cosmosAlpha *
-          lerp(isMobile ? 0.30 : 0.42, isMobile ? 0.70 : 0.92, depthNorm) *
+          (palette.isDark
+            ? lerp(isMobile ? 0.48 : 0.68, isMobile ? 0.85 : 1.0, depthNorm)
+            : lerp(isMobile ? 0.30 : 0.42, isMobile ? 0.70 : 0.92, depthNorm)) *
           (1 - outMorph * 0.65);
+
+        // Soft ice-blue starfield halo around accent molecules in pure-black mode
+        if (palette.isDark && m.accent) {
+          const haloPt = project3D(worldOrigin, cam);
+          if (haloPt) {
+            const haloR = Math.max(26, safe.rScreen * 1.15);
+            const halo = ctx.createRadialGradient(
+              haloPt.x,
+              haloPt.y,
+              2,
+              haloPt.x,
+              haloPt.y,
+              haloR,
+            );
+            halo.addColorStop(0, palette.accentSoft);
+            halo.addColorStop(0.45, palette.accentGlow);
+            halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = halo;
+            ctx.fillRect(haloPt.x - haloR, haloPt.y - haloR, haloR * 2, haloR * 2);
+          }
+        }
 
         if (m.kind === 'cluster') {
           const center = place([0, 0, 0]);
@@ -409,7 +499,7 @@ export const coinCellDftScene: RelayScenePlugin = {
           ];
           const ligs = dirs.map((d) => place([d[0] * s * 0.82, d[1] * s * 0.82, d[2] * s * 0.82]));
           ligs.forEach((lg, idx) => {
-            drawLine3D(ctx, cam, center, lg, bondCol, 1.15);
+            drawLine3D(ctx, cam, center, lg, bondCol, palette.isDark && w >= 1920 ? 1.45 : 1.25);
             if (idx % 2 === 0) {
               drawLine3D(ctx, cam, center, [lg[0], lg[1] + 2.5, lg[2]], bondCol, 0.7, [2, 2]);
             }
@@ -603,130 +693,135 @@ export const coinCellDftScene: RelayScenePlugin = {
         ctx.restore();
       }
 
-      // Soft pure-color radial readability backing behind centered 2x3 capability matrix (cached by viewport & theme)
-      ctx.save();
-      ctx.globalAlpha = cosmosAlpha;
-      const scrimKey = `${w}|${h}|${isMobile ? 1 : 0}|${palette.isDark ? 1 : 0}`;
-      if (!cachedDftScrim || cachedDftScrimKey !== scrimKey) {
-        const scrimR = Math.max(w * 0.34, 290);
-        const scrim = ctx.createRadialGradient(
-          w * 0.5,
-          h * 0.48,
-          scrimR * 0.18,
-          w * 0.5,
-          h * 0.48,
-          scrimR * 1.22,
-        );
-        scrim.addColorStop(0, `rgba(${palette.scrimRgb}, ${isMobile ? 0.95 : 0.88})`);
-        scrim.addColorStop(0.58, `rgba(${palette.scrimRgb}, ${isMobile ? 0.78 : 0.62})`);
-        scrim.addColorStop(1, `rgba(${palette.scrimRgb}, 0)`);
-        cachedDftScrim = scrim;
-        cachedDftScrimKey = scrimKey;
-      }
-      ctx.fillStyle = cachedDftScrim;
-      ctx.fillRect(0, 0, w, h);
-      ctx.restore();
-
-      // Bottom thin E(z) potential well & SCF convergence trace (COMPUTATIONAL SCHEMATIC)
-      const curveW = Math.min(w - 48, w >= 1920 ? 760 : 620);
-      const curveX0 = (w - curveW) * 0.5;
-      const curveYBase = h - (isMobile ? 44 : h >= 1200 ? 78 : 66);
-      ctx.save();
-      ctx.globalAlpha = cosmosAlpha * 0.72;
-
-      ctx.strokeStyle = palette.strokeFaint;
-      ctx.lineWidth = 0.8;
-      ctx.beginPath();
-      ctx.moveTo(curveX0, curveYBase);
-      ctx.lineTo(curveX0 + curveW, curveYBase);
-      ctx.stroke();
-
-      const leftW = curveW * 0.46;
-      ctx.strokeStyle = palette.accent;
-      ctx.lineWidth = 1.15;
-      ctx.beginPath();
-      let minEx = curveX0;
-      let minEy = curveYBase;
-      for (let i = 0; i <= 48; i += 1) {
-        const u = i / 48;
-        const sx = curveX0 + u * leftW;
-        const morse = Math.pow(1 - Math.exp(-3.4 * (u - 0.18)), 2) - 1;
-        const sy = curveYBase - 14 - (morse + 0.15) * 18;
-        if (i === 0) ctx.moveTo(sx, sy);
-        else ctx.lineTo(sx, sy);
-        if (Math.abs(u - 0.18) < 0.015) {
-          minEx = sx;
-          minEy = sy;
+      // Tight radial readability backing strictly behind centered 2x3 matrix (waits until cathode dissolves)
+      if (scrimAndCurveAlpha > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = scrimAndCurveAlpha;
+        const matrixW =
+          w >= 2300 ? 1160 : w >= 1920 ? 1044 : w >= 1536 ? 928 : w >= 1280 ? 832 : Math.min(w - 48, 768);
+        const scrimKey = `${w}|${h}|${isMobile ? 1 : 0}|${palette.isDark ? 1 : 0}`;
+        if (!cachedDftScrim || cachedDftScrimKey !== scrimKey) {
+          const scrimR = isMobile ? Math.max(w * 0.42, 220) : Math.min(matrixW * 0.54, h * 0.36);
+          const scrim = ctx.createRadialGradient(
+            w * 0.5,
+            h * 0.5,
+            scrimR * 0.14,
+            w * 0.5,
+            h * 0.5,
+            scrimR,
+          );
+          scrim.addColorStop(0, `rgba(${palette.scrimRgb}, ${isMobile ? 0.92 : 0.84})`);
+          scrim.addColorStop(0.62, `rgba(${palette.scrimRgb}, ${isMobile ? 0.62 : 0.44})`);
+          scrim.addColorStop(1, `rgba(${palette.scrimRgb}, 0)`);
+          cachedDftScrim = scrim;
+          cachedDftScrimKey = scrimKey;
         }
+        ctx.fillStyle = cachedDftScrim;
+        ctx.fillRect(0, 0, w, h);
+        ctx.restore();
+
+        // Bottom thin E(z) potential well & SCF convergence trace (caption rendered as crisp native DOM)
+        const curveW = Math.min(w - 48, w >= 1920 ? 820 : 640);
+        const curveX0 = (w - curveW) * 0.5;
+        const curveYBase = h - (isMobile ? 76 : h >= 1200 ? 114 : 92);
+        ctx.save();
+        ctx.globalAlpha = scrimAndCurveAlpha * 0.72;
+
+        ctx.strokeStyle = palette.strokeFaint;
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(curveX0, curveYBase);
+        ctx.lineTo(curveX0 + curveW, curveYBase);
+        ctx.stroke();
+
+        const leftW = curveW * 0.46;
+        const eNodeU = lerp(0.08, 0.38, easeOutCubic(clamp((p - 0.52) / 0.30, 0, 1)));
+        const evalMorseY = (u: number): number => {
+          const morse = Math.pow(1 - Math.exp(-3.2 * (u - 0.38)), 2) - 1;
+          return curveYBase - 14 - (morse + 0.15) * 18;
+        };
+        ctx.strokeStyle = palette.accent;
+        ctx.lineWidth = 1.15;
+        ctx.beginPath();
+        for (let i = 0; i <= 48; i += 1) {
+          const u = i / 48;
+          const sx = curveX0 + u * leftW;
+          const sy = evalMorseY(u);
+          if (i === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+        ctx.stroke();
+
+        const minEx = curveX0 + eNodeU * leftW;
+        const minEy = evalMorseY(eNodeU);
+        ctx.strokeStyle = palette.accentSoft;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(minEx, minEy, 5.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = palette.accent;
+        ctx.beginPath();
+        ctx.arc(minEx, minEy, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        const rightX0 = curveX0 + curveW * 0.54;
+        const rightW = curveW * 0.46;
+        ctx.strokeStyle = palette.strokeMid;
+        ctx.lineWidth = 1.05;
+        ctx.beginPath();
+        for (let i = 0; i <= 36; i += 1) {
+          const u = i / 36;
+          const sx = rightX0 + u * rightW;
+          const val = Math.exp(-u * 4.2) * Math.cos(u * 14) * 18 + Math.exp(-u * 3.1) * 14;
+          const sy = curveYBase - 6 - val;
+          if (i === 0) ctx.moveTo(sx, sy);
+          else ctx.lineTo(sx, sy);
+        }
+        ctx.stroke();
+
+        const scfU = (((cosmosScroll * 1.35 + timeSec * 0.18) % 1) + 1) % 1;
+        const mx = rightX0 + scfU * rightW;
+        const mVal = Math.exp(-scfU * 4.2) * Math.cos(scfU * 14) * 18 + Math.exp(-scfU * 3.1) * 14;
+        ctx.fillStyle = palette.accent;
+        ctx.beginPath();
+        ctx.arc(mx, curveYBase - 6 - mVal, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
-      ctx.stroke();
-      ctx.fillStyle = palette.accent;
-      ctx.beginPath();
-      ctx.arc(minEx, minEy, 2.3, 0, Math.PI * 2);
-      ctx.fill();
-
-      const rightX0 = curveX0 + curveW * 0.54;
-      const rightW = curveW * 0.46;
-      ctx.strokeStyle = palette.strokeMid;
-      ctx.lineWidth = 1.05;
-      ctx.beginPath();
-      for (let i = 0; i <= 36; i += 1) {
-        const u = i / 36;
-        const sx = rightX0 + u * rightW;
-        const val = Math.exp(-u * 4.2) * Math.cos(u * 14) * 18 + Math.exp(-u * 3.1) * 14;
-        const sy = curveYBase - 6 - val;
-        if (i === 0) ctx.moveTo(sx, sy);
-        else ctx.lineTo(sx, sy);
-      }
-      ctx.stroke();
-
-      const scfU = (timeSec * 0.24) % 1;
-      const mx = rightX0 + scfU * rightW;
-      const mVal = Math.exp(-scfU * 4.2) * Math.cos(scfU * 14) * 18 + Math.exp(-scfU * 3.1) * 14;
-      ctx.fillStyle = palette.accent;
-      ctx.beginPath();
-      ctx.arc(mx, curveYBase - 6 - mVal, 2.2, 0, Math.PI * 2);
-      ctx.fill();
-
-      const schematicFontPx = getCanvasMonoFontSize(w);
-      ctx.font = `500 ${schematicFontPx}px "JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace`;
-      ctx.textAlign = 'center';
-      ctx.fillStyle = palette.textMuted;
-      ctx.fillText(dict.act4SchematicTag, w * 0.5, curveYBase + (w >= 1920 ? 22 : 19));
-      ctx.restore();
     }
   },
 
   updateHud(frameState: RelayFrameState, hud: RelayHudBindings): void {
     const { scene } = frameState;
     const p = scene.localProgress;
-    const out = scene.outgoingProgress;
-    const phaseTail = p + out * OUT_TAIL_WEIGHT;
+    const tA = clamp(p / ACT_A_SPLIT, 0, 1);
+    const { matrixEnv } = computeCoinCellMicroscopeBlend(p);
 
-    // Headline fade-out once Scene 01 has taken ownership from Scene 00
+    // Headline fade-out gracefully as staggered coin-cell explosion begins
     if (scene.incomingProgress >= 1) {
-      const hlOut = smoothstep(0.1389, 0.2500, p);
-      setLayerVisual(hud.dftHeadline, 1 - hlOut, -hlOut * 30, hlOut * 6);
+      const hlOut = smoothstep(0.0, 0.14, tA);
+      setLayerVisual(hud.dftHeadline, 1 - hlOut, -hlOut * 26, hlOut * 5);
     }
 
-    // Act 2 exploded coin-cell narrative
-    const a2In = smoothstep(0.1667, 0.2778, p);
-    const a2Out = smoothstep(0.4167, 0.5000, p);
+    // Active Hold Act 2 (01-A): clears cleanly before the microscope dive peaks
+    const envA = computeActiveHoldTextEnvelope(tA, 0.08, 0.18, 0.68, 0.76);
     setLayerVisual(
       hud.dftAct2,
-      scene.incomingProgress >= 1 ? a2In * (1 - a2Out) : 0,
-      (1 - a2In) * 20 - a2Out * 18,
-      (1 - a2In) * 4 + a2Out * 5,
+      scene.incomingProgress >= 1 && p < 0.38 ? envA.alpha : 0,
+      (1 - envA.inP) * 18 - envA.outP * 16,
+      (1 - envA.inP) * 4 + envA.outP * 4,
     );
 
-    // Act 4 centered 2x3 verified capability matrix
-    const mIn = smoothstep(0.6111, 0.7361, p);
-    const mOut = smoothstep(0.9028, 1.0139, phaseTail);
+    // Active Hold Act 4 (01-B): rises after cathode dissolves, clears at 0.835 < 0.84 BEFORE 02 pre-entry!
+    const matrixAlpha = scene.incomingProgress >= 1 ? matrixEnv.alpha : 0;
     setLayerVisual(
       hud.dftMatrix,
-      scene.incomingProgress >= 1 ? mIn * (1 - mOut) : 0,
-      (1 - mIn) * 28 - mOut * 26,
-      (1 - mIn) * 8 + mOut * 7,
+      matrixAlpha,
+      (1 - matrixEnv.inP) * 22 - matrixEnv.outP * 20,
+      (1 - matrixEnv.inP) * 6 + matrixEnv.outP * 5,
     );
+
+    // Native HTML schematic caption beneath E(z) / SCF curves
+    setLayerVisual(hud.dftSchematic ?? null, matrixAlpha, 0, 0);
   },
 };

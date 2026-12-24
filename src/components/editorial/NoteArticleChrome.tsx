@@ -23,28 +23,22 @@ export function NoteArticleHeader({ note }: { note: NoteSummaryItem }) {
         <span>{t.backToList}</span>
       </a>
 
-      <div className="mt-9 flex flex-wrap items-center gap-x-3 gap-y-1.5 font-mono type-zh-meta tracking-[0.06em] uppercase">
-        <span style={{ color: 'var(--accent)' }}>{note.category}</span>
-        <span aria-hidden="true" style={{ color: 'var(--text-tertiary)' }}>
-          ·
-        </span>
-        <time dateTime={note.dateISO} style={{ color: 'var(--text-tertiary)' }}>
+      <div className="section-eyebrow mt-9 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <span>{note.category}</span>
+        <span aria-hidden="true">—</span>
+        <time dateTime={note.dateISO}>
           {note.dateISO}
         </time>
         {note.updatedISO && (
           <>
-            <span aria-hidden="true" style={{ color: 'var(--text-tertiary)' }}>
-              ·
-            </span>
-            <span style={{ color: 'var(--text-tertiary)' }}>
+            <span aria-hidden="true">·</span>
+            <span>
               {t.updatedPrefix} {note.updatedISO}
             </span>
           </>
         )}
-        <span aria-hidden="true" style={{ color: 'var(--text-tertiary)' }}>
-          ·
-        </span>
-        <span style={{ color: 'var(--text-tertiary)' }}>
+        <span aria-hidden="true">·</span>
+        <span>
           {note.readingMinutes} {t.readingTimeSuffix}
         </span>
         {note.draft && (
@@ -55,7 +49,7 @@ export function NoteArticleHeader({ note }: { note: NoteSummaryItem }) {
       </div>
 
       <h1
-        className="mt-4 text-[clamp(1.85rem,1.45rem+1.6vw,3.25rem)] font-semibold leading-[1.16] tracking-[-0.03em] text-balance"
+        className="font-display mt-4 text-[clamp(2rem,1.5rem+1.5vw,3.25rem)] leading-[1.18] text-balance"
         style={{ color: 'var(--text-primary)' }}
       >
         {displayTitle}

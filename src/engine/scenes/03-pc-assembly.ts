@@ -12,7 +12,7 @@ import {
   smoothstep,
 } from '../../lib/canvas3d';
 import { getDictionary } from '../../lib/i18n';
-import { setLayerVisual } from '../core/hud-utils';
+import { computeActiveHoldTextEnvelope, setLayerVisual } from '../core/hud-utils';
 import type {
   CpuCoreHandoff,
   HandoffState,
@@ -31,6 +31,7 @@ import {
   PCIE_Y1,
   Z_PCB_SEAT,
   addVec3,
+  WORKSTATION_ASSEMBLED_ZOOM,
   computeWorkstationCadScale,
   drawAtxMotherboard,
   drawDualTowerCooler,
@@ -45,14 +46,23 @@ import {
 import { drawFlagshipCpu3D } from '../primitives/flagship-cpu';
 import { computeAgentStageCamera } from './02-agent-audit';
 
-// Normalized scene-local incoming handoff weight (0.24 / 0.98)
-const IN_GAP_WEIGHT = 0.24 / 0.98;
-const RELAY_LOCAL_SPAN = 0.42 / 0.98; // Incoming gap (0.2449) + opening 0.1837 of sticky track
-const ASSEMBLE_START_U = 0.18 / 0.98; // 0.183673
-const ASSEMBLE_END_U = 0.88 / 0.98; // 0.897959
+// Zero-gap continuous pre-entry weight matched to 0.24 * 1500 / 1550 (~1:1 pixel velocity)
+const PRE_WEIGHT = 0.23;
+const RELAY_LOCAL_SPAN = PRE_WEIGHT + 0.09; // ~5-5.8 wheel ticks for CPU baton glide + 7-part fly-in
+const ASSEMBLE_START_U = 0.20;
+const ASSEMBLE_END_U = 0.78; // ~9-10.5 wheel ticks for 4-phase super assembly
+
+/**
+ * Smooth ±20° (±0.35 rad) turntable yaw sweep across localProgress [0, 1]
+ * so the exploded and assembled PC responds smoothly to every wheel notch.
+ */
+export function computePcTurntableYaw(localProgress: number, px = 0): number {
+  const t = clamp(localProgress, 0, 1);
+  return -0.45 + (easeInOutCubic(t) - 0.5) * 0.70 + px * 0.11;
+}
 
 function computeLocalCursor(scene: SceneTimelineState): number {
-  return (scene.incomingProgress - 1) * IN_GAP_WEIGHT + scene.localProgress;
+  return (scene.preEntryProgress - 1) * PRE_WEIGHT + scene.localProgress;
 }
 
 function getFallbackCpuHandoff(w: number, h: number, px: number, py: number): CpuCoreHandoff {
@@ -81,11 +91,12 @@ export const pcAssemblyScene: RelayScenePlugin = {
   trackSelector: '[data-relay-scene="pc-assembly"]',
   trackMode: 'sticky',
   rulerIndex: 3,
-  rulerHandoff: (scene) => scene.incomingProgress >= 0.58,
-  defaultJumpProgress: 0.16,
+  preEntryFraction: 0.24,
+  rulerHandoff: (scene) => scene.preEntryProgress >= 0.45 || scene.incomingProgress >= 0.58,
+  defaultJumpProgress: 0.17,
 
   getFanDriveRate(scene: SceneTimelineState): number {
-    return smoothstep(0.8061, 0.8878, scene.localProgress);
+    return smoothstep(0.70, 0.78, scene.localProgress);
   },
 
   render(ctx: CanvasRenderingContext2D, frameState: RelayFrameState, handoff: HandoffState): void {
@@ -95,7 +106,7 @@ export const pcAssemblyScene: RelayScenePlugin = {
     const cpuHandoff = handoff.cpuCore ?? getFallbackCpuHandoff(w, h, px, py);
 
     const u = computeLocalCursor(scene);
-    const relayP = clamp((u + IN_GAP_WEIGHT) / RELAY_LOCAL_SPAN, 0, 1);
+    const relayP = clamp((u + PRE_WEIGHT) / RELAY_LOCAL_SPAN, 0, 1);
     const assembleP = clamp(
       (u - ASSEMBLE_START_U) / (ASSEMBLE_END_U - ASSEMBLE_START_U),
       0,
@@ -105,49 +116,53 @@ export const pcAssemblyScene: RelayScenePlugin = {
     const cadScale = computeWorkstationCadScale(w, h);
     const assembledZoom = lerp(
       1.0,
-      1.18,
+      WORKSTATION_ASSEMBLED_ZOOM,
       easeInOutCubic(smoothstep(0.68, 0.96, assembleP)),
     );
     const finalCadScale = cadScale * assembledZoom;
 
+    const postInspectP = clamp((u - ASSEMBLE_END_U) / (1 - ASSEMBLE_END_U), 0, 1);
+
     const targetCx = w * 0.5;
-    const targetCy = h * (isMobile ? 0.61 : 0.57);
-    const targetYaw = -0.52 + assembleP * 0.14 + px * 0.11;
+    const targetCy = h * (isMobile ? 0.61 : 0.59);
+    const targetYaw = computePcTurntableYaw(u, px);
     const targetPitch = 0.94 - assembleP * 0.04 + py * 0.07;
 
     // Publish assembled workstation baton so Scene 04 Outro Settle starts from exact sub-pixel pose
     const settledCam: Camera3D = {
       cx: targetCx,
       cy: targetCy,
-      scale: cadScale * 1.18,
-      yaw: -0.38 + px * 0.11,
+      scale: cadScale * WORKSTATION_ASSEMBLED_ZOOM,
+      yaw: computePcTurntableYaw(1, px),
       pitch: 0.90 + py * 0.07,
       fov: 860,
       camZ: 840,
     };
     handoff.pcAssembly = {
       cam: settledCam,
-      cadScale: cadScale * 1.18,
+      cadScale: cadScale * WORKSTATION_ASSEMBLED_ZOOM,
       targetCx,
       targetCy,
       targetYaw: settledCam.yaw,
       targetPitch: settledCam.pitch,
-      fanPhase: fanTime,
+      fanPhase: fanTime + postInspectP * 4.375,
       pulseStrength: 0.95,
       assembled: assembleP >= 0.99,
     };
 
-    // Idle before incoming handoff begins, or once Scene 04 Outro Settle takes over (outgoingProgress >= 1)
-    if (scene.incomingProgress <= 0 || scene.outgoingProgress >= 1) return;
+    // Idle before pre-entry handoff begins, or once Scene 04 Outro Settle takes over (outgoingProgress >= 1)
+    if ((scene.preEntryProgress <= 0 && scene.incomingProgress <= 0) || scene.outgoingProgress >= 1) {
+      return;
+    }
 
-    const batonGlideP = easeInOutCubic(clamp(relayP / 0.35, 0, 1));
-    const partsFlyInP = easeOutCubic(smoothstep(0.35, 0.82, relayP));
-    const pullbackP = easeInOutCubic(smoothstep(0.35, 0.82, relayP));
+    const batonGlideP = easeInOutCubic(clamp(relayP / 0.48, 0, 1));
+    const partsFlyInP = easeOutCubic(smoothstep(0.46, 0.96, relayP));
+    const pullbackP = easeInOutCubic(smoothstep(0.46, 0.96, relayP));
     const batonHeroScale = isMobile
-      ? Math.min(cpuHandoff.cam.scale * 1.14, 0.92)
-      : Math.max(1.72, cpuHandoff.cam.scale * 1.12);
+      ? Math.min(cpuHandoff.cam.scale * 1.12, 0.92)
+      : cpuHandoff.cam.scale * 1.08;
     const currentScale =
-      relayP <= 0.35
+      relayP <= 0.48
         ? lerp(cpuHandoff.cam.scale, batonHeroScale, batonGlideP)
         : lerp(batonHeroScale, finalCadScale, pullbackP);
 
@@ -180,9 +195,13 @@ export const pcAssemblyScene: RelayScenePlugin = {
     const postP = smoothstep(0.90, 1.0, assembleP);
 
     const kApprox = Math.max(0.42, cam.scale * (cam.fov / cam.camZ));
-    const spreadX = clamp((w * (isMobile ? 0.25 : 0.34)) / kApprox, isMobile ? 148 : 220, 420);
-    const usableHalfH = Math.max(110, (h - (isMobile ? 280 : 275)) * 0.46);
-    const spreadY = clamp(usableHalfH / kApprox, 155, w >= 1920 ? 255 : 228);
+    // Viewport-proportional spread bounds with zero arbitrary pixel cap
+    const maxScreenHalfX = Math.max(100, w * 0.5 - (isMobile ? 24 : 56) - 118 * kApprox);
+    const spreadX = Math.min(w * (isMobile ? 0.28 : 0.35), maxScreenHalfX) / kApprox;
+    const topHudReserve = isMobile ? 210 : h >= 1200 ? 330 : 245;
+    const botCaptionReserve = isMobile ? 100 : h >= 1200 ? 130 : 100;
+    const safeHalfY = Math.min(targetCy - topHudReserve, h - botCaptionReserve - targetCy);
+    const spreadY = Math.max(90, safeHalfY - 92 * kApprox * 0.72) / kApprox;
 
     const quadOff = (uFrac: number, vFrac: number, wDepth: number, edgeMult = 1): Vec3 =>
       camOffsetToWorld(
@@ -194,7 +213,7 @@ export const pcAssemblyScene: RelayScenePlugin = {
       );
 
     const entryMult = lerp(1.88, 1.0, partsFlyInP);
-    const partsAlpha = smoothstep(0.35, 0.50, relayP);
+    const partsAlpha = smoothstep(0.44, 0.60, relayP);
 
     // 1. ATX Motherboard PCB
     const pcbExploded = addVec3([0, 0, Z_PCB_SEAT], quadOff(-0.90, 0.74, -40, entryMult));
@@ -284,8 +303,8 @@ export const pcAssemblyScene: RelayScenePlugin = {
     const coverSeat: Vec3 = [0, 0, Z_PCB_SEAT + 90];
     const coverPos = lerpVec3(coverExploded, coverSeat, coverSnap);
 
-    const gpuFanSpin = 0.28 + fanTime * 3.2;
-    const coolerFanSpin = 0.4 + fanTime * 2.6;
+    const gpuFanSpin = 0.28 + fanTime * 3.2 + postInspectP * 14.0;
+    const coolerFanSpin = 0.4 + fanTime * 2.6 + postInspectP * 11.5;
 
     // A. 3D Alignment Guide Rails
     if (partsAlpha > 0.01) {
@@ -383,7 +402,7 @@ export const pcAssemblyScene: RelayScenePlugin = {
         pcieLit: smoothstep(0.84, 0.98, gpuSnap),
         cpuLatchPulse,
         postWave: postP,
-        timeSec,
+        timeSec: timeSec + postInspectP * 4.5,
       });
       ctx.restore();
     }
@@ -428,7 +447,7 @@ export const pcAssemblyScene: RelayScenePlugin = {
       pulseStrength: lerp(cpuHandoff.pulseStrength, 0.95, postP),
       timeSec,
       detailLevel: cpuAlignXY > 0.5 ? 'socket' : 'hero',
-      showLeftBusPads: relayP < 0.35,
+      showLeftBusPads: relayP < 0.48,
     });
     ctx.restore();
 
@@ -484,13 +503,14 @@ export const pcAssemblyScene: RelayScenePlugin = {
     }
 
     // C. Phase D: POST / BIOS READY Scan Ripple & 3D Thermal Airflow
-    const endFade = 1 - smoothstep(0.9796, 1.0816, u);
+    const endFade = 1 - smoothstep(0.96, 1.06, u);
     const stampAlpha = smoothstep(0.45, 0.92, postP) * endFade;
     drawWorkstationPostEffects(ctx, cam, palette, lang, {
       postP,
       timeSec,
       masterAlpha: 1,
       stampAlpha,
+      scrollPhase: postInspectP,
     });
 
     // D. Real-Time 3D-Projected Engineering Callouts
@@ -504,22 +524,22 @@ export const pcAssemblyScene: RelayScenePlugin = {
     if (scene.outgoingProgress >= 1) return;
 
     const u = computeLocalCursor(scene);
-    const hwIn = scene.incomingProgress > 0 ? smoothstep(-0.0204, 0.1020, u) : 0;
-    const hwOut = smoothstep(0.9796, 1.1020, u);
-    const alpha = hwIn * (1 - hwOut);
+    // Pure Exit -> Morph -> Enter: enters cleanly as 7 parts land; hidden by 0.95 before unpin at 1.00
+    const env = computeActiveHoldTextEnvelope(scene.localProgress, 0.06, 0.14, 0.88, 0.95);
+    const alpha = scene.incomingProgress >= 1 ? env.alpha : 0;
 
     setLayerVisual(
       hud.hwHud,
       alpha,
-      (1 - hwIn) * 20 - hwOut * 20,
-      (1 - hwIn) * 5 + hwOut * 5,
+      (1 - env.inP) * 18 - env.outP * 18,
+      (1 - env.inP) * 4 + env.outP * 4,
     );
     setLayerVisual(hud.hwCaption, alpha, 0, 0);
 
     if (hud.hwCaption) {
       const hwCaptions = getDictionary(lang).order.hardwareStage.captions;
       const hIdx =
-        u < 0.1837 ? 0 : u < 0.3980 ? 1 : u < 0.6020 ? 2 : u < 0.7755 ? 3 : 4;
+        u < 0.20 ? 0 : u < 0.37 ? 1 : u < 0.54 ? 2 : u < 0.70 ? 3 : 4;
       const nextText = hwCaptions[hIdx];
       if (hud.hwCaption.textContent !== nextText) {
         hud.hwCaption.textContent = nextText;

@@ -1,5 +1,4 @@
 import {
-  easeInOutCubic,
   lerp,
   project3D,
   smoothstep,
@@ -131,7 +130,7 @@ export const heroOrbitScene: RelayScenePlugin = {
   render(ctx: CanvasRenderingContext2D, frameState: RelayFrameState, handoff: HandoffState): void {
     const { w, h, timeSec, px, py, palette, lang, scene } = frameState;
     const p = scene.localProgress;
-    const slide = easeInOutCubic(smoothstep(0.0357, 0.8571, p));
+    const slide = smoothstep(0.02, 0.96, p);
 
     const { cam, baseScale, isMobile, isDesktop } = computeCoinCellCamera({
       w,
@@ -149,7 +148,7 @@ export const heroOrbitScene: RelayScenePlugin = {
       cam,
       center: [0, 0, 0],
       scale: cam.scale,
-      settled: p >= 0.8571,
+      settled: p >= 0.96,
     };
 
     // Once Scene 01 begins (transitionAlpha === 0), Scene 01 takes sole render ownership
@@ -239,13 +238,13 @@ export const heroOrbitScene: RelayScenePlugin = {
 
   updateHud(frameState: RelayFrameState, hud: RelayHudBindings): void {
     const p = frameState.scene.localProgress;
-    // 00 Hero personal copy smoothly leaves upward as coin cell slides center
-    const heroOut = smoothstep(0.0357, 0.5357, p);
+    // 00 Hero personal copy smoothly leaves upward as coin cell slides center; pointer-events disabled once hidden
+    const heroOut = smoothstep(0.04, 0.56, p);
     setLayerVisual(hud.heroCopy, 1 - heroOut, -heroOut * 54, heroOut * 7);
 
     // Pre-emerge Scene 01 headline above newly centered coin cell before handoff
     if (frameState.scene.transitionAlpha > 0) {
-      const hlIn = smoothstep(0.5714, 1.0, p);
+      const hlIn = smoothstep(0.58, 0.98, p);
       setLayerVisual(hud.dftHeadline, hlIn, (1 - hlIn) * 26, (1 - hlIn) * 6);
     }
   },

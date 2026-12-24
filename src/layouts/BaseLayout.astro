@@ -1,12 +1,13 @@
 ---
 import { getCollection } from 'astro:content';
-import '@fontsource/inter/400.css';
-import '@fontsource/inter/500.css';
-import '@fontsource/inter/600.css';
-import '@fontsource/inter/700.css';
-import '@fontsource/jetbrains-mono/400.css';
-import '@fontsource/jetbrains-mono/500.css';
-import '@fontsource/jetbrains-mono/600.css';
+import '@fontsource/newsreader/500.css';
+import '@fontsource/newsreader/600.css';
+import '@fontsource/ibm-plex-sans/400.css';
+import '@fontsource/ibm-plex-sans/500.css';
+import '@fontsource/ibm-plex-sans/600.css';
+import '@fontsource/ibm-plex-mono/400.css';
+import '@fontsource/ibm-plex-mono/500.css';
+import '@fontsource/ibm-plex-mono/600.css';
 import '../styles/global.css';
 import MinimalTopNav from '../components/MinimalTopNav';
 import CommandPalette from '../components/CommandPalette';
@@ -91,10 +92,16 @@ const personJsonLd =
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#FAF9F5" />
+    <meta name="theme-color" content="#FFFFFF" />
     {noindex && <meta name="robots" content="noindex" />}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;600&display=swap"
+    />
     <title>{title}</title>
     <script is:inline define:vars={{ enableAether: ENABLE_AETHER_MODE, pageType }}>
       (() => {
@@ -166,7 +173,7 @@ const personJsonLd =
         if (themeColorMeta) {
           themeColorMeta.setAttribute(
             'content',
-            mode === 'aether' ? '#060919' : resolvedTheme === 'dark' ? '#000000' : '#FAF9F5',
+            mode === 'aether' ? '#060919' : resolvedTheme === 'dark' ? '#000000' : '#FFFFFF',
           );
         }
 
